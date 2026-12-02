@@ -2,5 +2,9 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /api/
+Disallow: /keuangan/
+Disallow: /profil/
+Disallow: /pesanan-saya/
+Disallow: /checkout/
 
 Sitemap: https://www.cupangklaten.my.id/sitemap.xml

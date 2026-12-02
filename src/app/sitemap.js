@@ -1,13 +1,16 @@
 export default function sitemap() {
   const baseUrl = 'https://www.cupangklaten.my.id';
-  
+
   const routes = [
     '',
     '/stok',
-    '/faq',
-    '/cara-order',
+    '/prestasi',
+    '/daftar-peserta',
+    '/top-spender',
+    '/game',
     '/tips-perawatan',
-    '/jantan-vs-betina',
+    '/artikel',
+    '/faq',
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),
