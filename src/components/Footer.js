@@ -145,8 +145,7 @@ const Footer = () => {
         </div>
 
         <div className="ed-footer-bottom">
-          <span>&copy; {new Date().getFullYear()} cans.betta x cupangklaten — All Rights Reserved.</span>
-          <span>EST. DESEMBER 2022 · KLATEN, JAWA TENGAH</span>
+          <span>EST. 12-12-2022 · KLATEN, JAWA TENGAH</span>
         </div>
       </div>
     </footer>
