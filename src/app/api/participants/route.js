@@ -20,7 +20,7 @@ export async function GET(request) {
     const waLike = normWa.length >= 4 ? `%${normWa}%` : like;
 
     const rows = await query(
-      `SELECT id, name, social_username, whatsapp, city, interest_category, created_at
+      `SELECT id, name, social_username, whatsapp, city, interest_category, verification_status, created_at
        FROM participants
        WHERE LOWER(name) LIKE LOWER(?)
           OR LOWER(COALESCE(social_username, '')) LIKE LOWER(?)
@@ -38,6 +38,7 @@ export async function GET(request) {
       whatsapp_masked: maskWhatsapp(r.whatsapp),
       city: r.city,
       interest_category: r.interest_category,
+      verification_status: r.verification_status || 'pending',
       created_at: r.created_at,
     }));
 
@@ -80,7 +81,7 @@ export async function POST(request) {
 
     // Cek duplikat berdasarkan nomor WA ter-normalisasi
     const existing = await query(
-      'SELECT id, name, social_username, city, interest_category FROM participants WHERE whatsapp_normalized = ? LIMIT 1',
+      'SELECT id, name, social_username, city, interest_category, verification_status FROM participants WHERE whatsapp_normalized = ? LIMIT 1',
       [whatsapp_normalized]
     );
 
@@ -96,8 +97,8 @@ export async function POST(request) {
     }
 
     const result = await execute(
-      `INSERT INTO participants (name, social_username, whatsapp, whatsapp_normalized, city, interest_category)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO participants (name, social_username, whatsapp, whatsapp_normalized, city, interest_category, verification_status)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
       [name, social_username || null, whatsapp, whatsapp_normalized, city, interest_category]
     );
 
@@ -110,6 +111,7 @@ export async function POST(request) {
         whatsapp_masked: maskWhatsapp(whatsapp),
         city,
         interest_category,
+        verification_status: 'pending',
       },
     });
   } catch (err) {

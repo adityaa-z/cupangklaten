@@ -1,4 +1,4 @@
-import { execute } from '@/lib/db';
+import { query, execute } from '@/lib/db';
 
 let tablesEnsured = false;
 
@@ -28,6 +28,7 @@ export async function ensureParticipantTables() {
       whatsapp_normalized VARCHAR(40) NOT NULL,
       city VARCHAR(150) NOT NULL,
       interest_category ENUM('Lelang', 'Pembelian Reguler', 'Keduanya') DEFAULT 'Keduanya',
+      verification_status ENUM('pending', 'verified', 'rejected') DEFAULT 'pending',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       INDEX idx_participants_wa (whatsapp_normalized),
@@ -63,6 +64,19 @@ export async function ensureParticipantTables() {
       INDEX idx_ptx_date (transaction_date)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  // Auto-migrate kolom verification_status jika tabel participants sudah ada sebelumnya
+  try {
+    const cols = await query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'participants' AND COLUMN_NAME = 'verification_status'`
+    );
+    if (cols.length === 0) {
+      await execute(
+        `ALTER TABLE participants ADD COLUMN verification_status ENUM('pending', 'verified', 'rejected') DEFAULT 'pending' AFTER interest_category`
+      );
+    }
+  } catch (_) {}
 
   tablesEnsured = true;
 }

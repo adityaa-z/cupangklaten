@@ -20,6 +20,7 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
     whatsapp: '',
     city: '',
     interest_category: 'Keduanya',
+    verification_status: 'verified',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -34,6 +35,7 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
         whatsapp: initial.whatsapp || '',
         city: initial.city || '',
         interest_category: initial.interest_category || 'Keduanya',
+        verification_status: initial.verification_status || 'pending',
       });
     } else {
       setForm({
@@ -42,6 +44,7 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
         whatsapp: '',
         city: '',
         interest_category: 'Keduanya',
+        verification_status: 'verified',
       });
     }
   }, [open, initial]);
@@ -131,16 +134,29 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
               </div>
             </div>
 
-            <div className="form-group">
-              <label>Kategori Minat *</label>
-              <select
-                value={form.interest_category}
-                onChange={(e) => setForm({ ...form, interest_category: e.target.value })}
-              >
-                <option value="Lelang">Lelang</option>
-                <option value="Pembelian Reguler">Pembelian Reguler</option>
-                <option value="Keduanya">Keduanya</option>
-              </select>
+            <div className="form-row">
+              <div className="form-group">
+                <label>Kategori Minat *</label>
+                <select
+                  value={form.interest_category}
+                  onChange={(e) => setForm({ ...form, interest_category: e.target.value })}
+                >
+                  <option value="Lelang">Lelang</option>
+                  <option value="Pembelian Reguler">Pembelian Reguler</option>
+                  <option value="Keduanya">Keduanya</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Status Verifikasi</label>
+                <select
+                  value={form.verification_status}
+                  onChange={(e) => setForm({ ...form, verification_status: e.target.value })}
+                >
+                  <option value="verified">Terverifikasi</option>
+                  <option value="pending">Menunggu Verifikasi</option>
+                  <option value="rejected">Ditolak</option>
+                </select>
+              </div>
             </div>
 
             <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -478,20 +494,47 @@ export function QuickTransactionModal({
 /* ─── TAB: PESERTA LELANG & PEMBELI ───────────────────────────────────────── */
 export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickTx }) {
   const [searchQ, setSearchQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'verified' | 'rejected'
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
+  const pendingCount = useMemo(
+    () => participants.filter((p) => (p.verification_status || 'pending') === 'pending').length,
+    [participants]
+  );
+
   const filtered = useMemo(() => {
     const q = searchQ.trim().toLowerCase();
-    if (!q) return participants;
-    return participants.filter(
-      (p) =>
+    return participants.filter((p) => {
+      const st = p.verification_status || 'pending';
+      if (statusFilter !== 'all' && st !== statusFilter) return false;
+      if (!q) return true;
+      return (
         (p.name || '').toLowerCase().includes(q) ||
         (p.social_username || '').toLowerCase().includes(q) ||
         (p.whatsapp || '').toLowerCase().includes(q) ||
         (p.city || '').toLowerCase().includes(q)
-    );
-  }, [participants, searchQ]);
+      );
+    });
+  }, [participants, searchQ, statusFilter]);
+
+  const handleVerifyStatus = async (id, nextStatus) => {
+    const res = await fetch('/api/admin/participants/', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, verification_status: nextStatus }),
+    });
+    if (res.ok) {
+      onToast(
+        nextStatus === 'verified'
+          ? 'Peserta berhasil diverifikasi!'
+          : nextStatus === 'rejected'
+            ? 'Pendaftaran peserta ditolak.'
+            : 'Status diubah ke Menunggu Verifikasi.'
+      );
+      onRefresh();
+    }
+  };
 
   const handleDelete = async (id) => {
     if (!confirm('Hapus data peserta ini?')) return;
@@ -545,6 +588,26 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
         </button>
       </div>
 
+      {/* Filter Status Verifikasi */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
+        {[
+          { id: 'all', label: `Semua (${participants.length})` },
+          { id: 'pending', label: `Menunggu Verifikasi (${pendingCount})` },
+          { id: 'verified', label: 'Terverifikasi' },
+          { id: 'rejected', label: 'Ditolak' },
+        ].map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className={`btn ${statusFilter === f.id ? 'btn-primary' : 'btn-outline'}`}
+            style={{ width: 'auto', padding: '6px 12px', fontSize: '12px' }}
+            onClick={() => setStatusFilter(f.id)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
       <div className="table-container">
         <table>
           <thead>
@@ -553,6 +616,7 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
               <th>WhatsApp</th>
               <th>Domisili</th>
               <th>Minat</th>
+              <th>Verifikasi</th>
               <th>Total Belanja</th>
               <th>Aksi</th>
             </tr>
@@ -560,76 +624,124 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--adm-ink-muted)' }}>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--adm-ink-muted)' }}>
                   {searchQ.trim()
                     ? `Nama/WA "${searchQ}" belum terdaftar. Klik "+ Daftar Peserta Baru" untuk mendaftarkannya.`
-                    : 'Belum ada data peserta terdaftar.'}
+                    : 'Belum ada data peserta pada filter ini.'}
                 </td>
               </tr>
             ) : (
-              filtered.map((p) => (
-                <tr key={p.id}>
-                  <td data-label="Nama">
-                    <div style={{ fontWeight: 700 }}>{p.name}</div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--adm-ink-muted)' }}>
-                      {p.social_username || '-'}
-                    </div>
-                  </td>
-                  <td data-label="WhatsApp" style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '12px' }}>
-                    <a
-                      href={`https://wa.me/${p.whatsapp_normalized || p.whatsapp}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: 'var(--adm-ok)', textDecoration: 'none' }}
-                    >
-                      <i className="fab fa-whatsapp" style={{ marginRight: '5px' }} />
-                      {p.whatsapp}
-                    </a>
-                  </td>
-                  <td data-label="Domisili">{p.city}</td>
-                  <td data-label="Minat">
-                    <span className="status-badge status-tersedia">{p.interest_category}</span>
-                  </td>
-                  <td data-label="Total Belanja">
-                    <div style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700 }}>
-                      {formatRp(p.total_spent)}
-                    </div>
-                    <div style={{ fontSize: '11px', color: 'var(--adm-ink-muted)' }}>
-                      {p.total_fish} ekor · {p.total_tx} transaksi
-                    </div>
-                  </td>
-                  <td data-label="Aksi" className="action-btns">
-                    <button
-                      type="button"
-                      className="btn-icon"
-                      title="Catat Transaksi Pembelian"
-                      onClick={() => onOpenQuickTx(p)}
-                      style={{ color: 'var(--adm-ok)' }}
-                    >
-                      <i className="fas fa-plus" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-icon"
-                      title="Edit Peserta"
-                      onClick={() => {
-                        setEditing(p);
-                        setModalOpen(true);
-                      }}
-                    >
-                      <i className="fas fa-edit" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-icon delete"
-                      title="Hapus Peserta"
-                      onClick={() => handleDelete(p.id)}
-                    >
-                      <i className="fas fa-trash" />
-                    </button>
-                  </td>
-                </tr>
-              ))
+              filtered.map((p) => {
+                const st = p.verification_status || 'pending';
+                return (
+                  <tr key={p.id}>
+                    <td data-label="Nama">
+                      <div style={{ fontWeight: 700 }}>{p.name}</div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--adm-ink-muted)' }}>
+                        {p.social_username || '-'}
+                      </div>
+                    </td>
+                    <td data-label="WhatsApp" style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '12px' }}>
+                      <a
+                        href={`https://wa.me/${p.whatsapp_normalized || p.whatsapp}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: 'var(--adm-ok)', textDecoration: 'none' }}
+                      >
+                        <i className="fab fa-whatsapp" style={{ marginRight: '5px' }} />
+                        {p.whatsapp}
+                      </a>
+                    </td>
+                    <td data-label="Domisili">{p.city}</td>
+                    <td data-label="Minat">
+                      <span className="status-badge" style={{ background: 'var(--adm-surface-2)', color: 'var(--adm-ink-2)' }}>
+                        {p.interest_category}
+                      </span>
+                    </td>
+                    <td data-label="Verifikasi">
+                      {st === 'verified' ? (
+                        <span className="status-badge status-tersedia">
+                          <i className="fas fa-check-circle" style={{ marginRight: '5px' }} />
+                          Terverifikasi
+                        </span>
+                      ) : st === 'rejected' ? (
+                        <span className="status-badge status-terjual">
+                          <i className="fas fa-times-circle" style={{ marginRight: '5px' }} />
+                          Ditolak
+                        </span>
+                      ) : (
+                        <span
+                          className="status-badge"
+                          style={{ background: 'rgba(251, 191, 36, 0.16)', color: 'var(--adm-warn)' }}
+                        >
+                          <i className="fas fa-clock" style={{ marginRight: '5px' }} />
+                          Menunggu
+                        </span>
+                      )}
+                    </td>
+                    <td data-label="Total Belanja">
+                      <div style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700 }}>
+                        {formatRp(p.total_spent)}
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--adm-ink-muted)' }}>
+                        {p.total_fish} ekor · {p.total_tx} transaksi
+                      </div>
+                    </td>
+                    <td data-label="Aksi" className="action-btns">
+                      {st !== 'verified' && (
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          title="Verifikasi Peserta Ini"
+                          onClick={() => handleVerifyStatus(p.id, 'verified')}
+                          style={{ color: 'var(--adm-ok)', borderColor: 'rgba(52, 211, 153, 0.4)' }}
+                        >
+                          <i className="fas fa-check" />
+                        </button>
+                      )}
+                      {st !== 'rejected' && (
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          title="Tolak Pendaftaran"
+                          onClick={() => handleVerifyStatus(p.id, 'rejected')}
+                          style={{ color: 'var(--adm-warn)' }}
+                        >
+                          <i className="fas fa-ban" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Catat Transaksi Pembelian"
+                        onClick={() => onOpenQuickTx(p)}
+                        style={{ color: 'var(--adm-ok)' }}
+                      >
+                        <i className="fas fa-plus" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Edit Peserta"
+                        onClick={() => {
+                          setEditing(p);
+                          setModalOpen(true);
+                        }}
+                      >
+                        <i className="fas fa-edit" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon delete"
+                        title="Hapus Peserta"
+                        onClick={() => handleDelete(p.id)}
+                      >
+                        <i className="fas fa-trash" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

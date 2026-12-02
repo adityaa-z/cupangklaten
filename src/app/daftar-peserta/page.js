@@ -184,8 +184,23 @@ export default function DaftarPesertaPage() {
                           <strong>{m.city}</strong>
                         </div>
                         <div className="dp-match-field">
-                          <span>Kategori Minat</span>
-                          <strong>{m.interest_category}</strong>
+                          <span>Status Verifikasi</span>
+                          <strong
+                            style={{
+                              color:
+                                m.verification_status === 'verified'
+                                  ? 'var(--ed-ok, #34d399)'
+                                  : m.verification_status === 'rejected'
+                                    ? '#ef4444'
+                                    : '#fbbf24',
+                            }}
+                          >
+                            {m.verification_status === 'verified'
+                              ? 'Terverifikasi Admin'
+                              : m.verification_status === 'rejected'
+                                ? 'Ditolak (Hubungi Admin)'
+                                : 'Menunggu Verifikasi'}
+                          </strong>
                         </div>
                       </div>
                     ))}

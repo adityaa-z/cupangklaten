@@ -44,6 +44,7 @@ export async function GET(request) {
     const rows = await query(sql, params);
     const participants = rows.map((r) => ({
       ...r,
+      verification_status: r.verification_status || 'pending',
       total_spent: Number(r.total_spent || 0),
       total_fish: Number(r.total_fish || 0),
       total_tx: Number(r.total_tx || 0),
@@ -73,6 +74,10 @@ export async function POST(request) {
     const interest_category = allowedInterest.includes(body.interest_category)
       ? body.interest_category
       : 'Keduanya';
+    const allowedStatus = ['pending', 'verified', 'rejected'];
+    const verification_status = allowedStatus.includes(body.verification_status)
+      ? body.verification_status
+      : 'verified'; // Jika didaftarkan langsung oleh Admin, default langsung Terverifikasi
 
     if (!name || !whatsapp || !city) {
       return NextResponse.json(
@@ -89,9 +94,9 @@ export async function POST(request) {
     if (id) {
       await execute(
         `UPDATE participants
-         SET name = ?, social_username = ?, whatsapp = ?, whatsapp_normalized = ?, city = ?, interest_category = ?
+         SET name = ?, social_username = ?, whatsapp = ?, whatsapp_normalized = ?, city = ?, interest_category = ?, verification_status = ?
          WHERE id = ?`,
-        [name, social_username || null, whatsapp, whatsapp_normalized, city, interest_category, id]
+        [name, social_username || null, whatsapp, whatsapp_normalized, city, interest_category, verification_status, id]
       );
       return NextResponse.json({ success: true, id });
     }
@@ -108,9 +113,9 @@ export async function POST(request) {
     }
 
     const result = await execute(
-      `INSERT INTO participants (name, social_username, whatsapp, whatsapp_normalized, city, interest_category)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [name, social_username || null, whatsapp, whatsapp_normalized, city, interest_category]
+      `INSERT INTO participants (name, social_username, whatsapp, whatsapp_normalized, city, interest_category, verification_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [name, social_username || null, whatsapp, whatsapp_normalized, city, interest_category, verification_status]
     );
 
     return NextResponse.json({
@@ -123,6 +128,7 @@ export async function POST(request) {
         whatsapp_normalized,
         city,
         interest_category,
+        verification_status,
         total_spent: 0,
         total_fish: 0,
         total_tx: 0,
@@ -130,6 +136,33 @@ export async function POST(request) {
     });
   } catch (err) {
     console.error('Admin Participants POST Error:', err);
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+export async function PATCH(request) {
+  try {
+    if (!isValidSession(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    await ensureParticipantTables();
+
+    const body = await request.json();
+    const id = Number(body.id);
+    const allowedStatus = ['pending', 'verified', 'rejected'];
+    const verification_status = body.verification_status;
+
+    if (!id || !allowedStatus.includes(verification_status)) {
+      return NextResponse.json({ error: 'ID atau status verifikasi tidak valid.' }, { status: 400 });
+    }
+
+    await execute(
+      'UPDATE participants SET verification_status = ? WHERE id = ?',
+      [verification_status, id]
+    );
+    return NextResponse.json({ success: true, id, verification_status });
+  } catch (err) {
+    console.error('Admin Participants PATCH Error:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

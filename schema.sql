@@ -265,6 +265,7 @@ CREATE TABLE IF NOT EXISTS participants (
     whatsapp_normalized VARCHAR(40) NOT NULL,
     city VARCHAR(150) NOT NULL,
     interest_category ENUM('Lelang', 'Pembelian Reguler', 'Keduanya') DEFAULT 'Keduanya',
+    verification_status ENUM('pending', 'verified', 'rejected') DEFAULT 'pending',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_participants_wa (whatsapp_normalized),
