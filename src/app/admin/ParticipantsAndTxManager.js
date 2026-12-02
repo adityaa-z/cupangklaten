@@ -387,8 +387,9 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
   // target: { id, name, whatsapp, whatsapp_normalized, city, shipping_cost_per_kg, deposit_balance, items?: [{ fish_code, qty, amount, notes }] }
   const [items, setItems] = useState([]);
   const [ongkirPerKg, setOngkirPerKg] = useState('0');
+  const [autoPackWeight, setAutoPackWeight] = useState(true);
   const [weightKg, setWeightKg] = useState('1');
-  const [packingCost, setPackingCost] = useState('10000');
+  const [packingCost, setPackingCost] = useState('5000');
   const [saveShipping, setSaveShipping] = useState(true);
   const [deductDeposit, setDeductDeposit] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -405,10 +406,13 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
             amount: Number(it.amount || 0),
           }))
         : [{ id: 1, fish_code: '', qty: 1, amount: 0 }];
+    const initFish = initItems.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+    const initKg = Math.max(1, Math.ceil(initFish / 4));
     setItems(initItems);
     setOngkirPerKg(String(Number(target.shipping_cost_per_kg || 0)));
-    setWeightKg('1');
-    setPackingCost('10000');
+    setAutoPackWeight(true);
+    setWeightKg(String(initKg));
+    setPackingCost(String(initKg * 5000));
     setSaveShipping(true);
     setDeductDeposit(false);
     setCopied(false);
@@ -417,11 +421,13 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
   if (!target) return null;
 
   const totalFish = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+  const autoKg = Math.max(1, Math.ceil(totalFish / 4));
+  const autoPacking = autoKg * 5000;
   const subtotalFish = items.reduce((s, it) => s + (Number(it.amount) || 0), 0);
   const ongkirRate = Math.max(0, Number(ongkirPerKg) || 0);
-  const kg = Math.max(0, Number(weightKg) || 0);
+  const kg = autoPackWeight ? autoKg : Math.max(0, Number(weightKg) || 0);
   const totalOngkir = Math.round(ongkirRate * kg);
-  const packing = Math.max(0, Number(packingCost) || 0);
+  const packing = autoPackWeight ? autoPacking : Math.max(0, Number(packingCost) || 0);
   const availableDeposit = Number(target.deposit_balance || 0);
   const grossTotal = subtotalFish + totalOngkir + packing;
   const depositUsed = deductDeposit ? Math.min(availableDeposit, grossTotal) : 0;
@@ -596,9 +602,15 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
               <input
                 type="number"
                 min="0"
-                step="0.5"
-                value={weightKg}
-                onChange={(e) => setWeightKg(e.target.value)}
+                step="1"
+                value={autoPackWeight ? String(autoKg) : weightKg}
+                onChange={(e) => {
+                  if (autoPackWeight) {
+                    setAutoPackWeight(false);
+                    setPackingCost(String(autoPacking));
+                  }
+                  setWeightKg(e.target.value);
+                }}
               />
             </div>
             <div className="form-group">
@@ -607,13 +619,35 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
                 type="number"
                 min="0"
                 step="1000"
-                value={packingCost}
-                onChange={(e) => setPackingCost(e.target.value)}
+                value={autoPackWeight ? String(autoPacking) : packingCost}
+                onChange={(e) => {
+                  if (autoPackWeight) {
+                    setAutoPackWeight(false);
+                    setWeightKg(String(autoKg));
+                  }
+                  setPackingCost(e.target.value);
+                }}
               />
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', marginBottom: '12px', fontSize: '12px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '12px', fontSize: '12px' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
+              <input
+                type="checkbox"
+                checked={autoPackWeight}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setAutoPackWeight(next);
+                  if (next) {
+                    setWeightKg(String(autoKg));
+                    setPackingCost(String(autoPacking));
+                  }
+                }}
+                style={{ width: 'auto' }}
+              />
+              <span>Auto Berat &amp; Packing (1–4 ekor = 1kg/5rb, 5–8 = 2kg/10rb, 9–12 = 3kg/15rb)</span>
+            </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
               <input
                 type="checkbox"
