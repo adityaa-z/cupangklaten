@@ -32,6 +32,20 @@ export default function DaftarPesertaPage() {
   // Modal zoom QRIS
   const [zoomQris, setZoomQris] = useState(false);
 
+  // Penanda lokal anti daftar ganda (untuk user yang belum login Google tapi sudah berhasil daftar di perangkat ini)
+  const [localRegistered, setLocalRegistered] = useState(null);
+  const [showFormAnyway, setShowFormAnyway] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('ck_registered_member_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.name) setLocalRegistered(parsed);
+      }
+    } catch (_) {}
+  }, []);
+
   // Cek Status Pendaftaran Publik
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -123,6 +137,16 @@ export default function DaftarPesertaPage() {
           message: data.error,
           participant: data.participant,
         });
+        if (data.participant?.name) {
+          const rec = {
+            name: data.participant.name,
+            verification_status: data.participant.verification_status || 'pending',
+            registeredAt: new Date().toISOString(),
+          };
+          setLocalRegistered(rec);
+          setShowFormAnyway(false);
+          try { localStorage.setItem('ck_registered_member_v1', JSON.stringify(rec)); } catch (_) {}
+        }
         return;
       }
       if (!res.ok) {
@@ -136,6 +160,16 @@ export default function DaftarPesertaPage() {
           : 'Pendaftaran berhasil! Silakan lakukan deposit minimal Rp 10.000 via QRIS di bawah lalu kirim bukti TF ke WhatsApp Admin untuk verifikasi.',
         participant: data.participant,
       });
+      if (data.participant?.name) {
+        const rec = {
+          name: data.participant.name,
+          verification_status: data.participant.verification_status || 'pending',
+          registeredAt: new Date().toISOString(),
+        };
+        setLocalRegistered(rec);
+        setShowFormAnyway(false);
+        try { localStorage.setItem('ck_registered_member_v1', JSON.stringify(rec)); } catch (_) {}
+      }
       setForm({ name: '', whatsapp: '', instagram: '', tiktok: '', city: '' });
       if (authStatus === 'authenticated') {
         fetchMyMember();
@@ -148,7 +182,7 @@ export default function DaftarPesertaPage() {
   };
 
   const activeUsernameForWa =
-    myMember?.name || submitState?.participant?.name || form.name || '[Username Saya]';
+    myMember?.name || localRegistered?.name || submitState?.participant?.name || form.name || '[Username Saya]';
   const waDepositUrl = `https://wa.me/628992020444?text=${encodeURIComponent(
     `Halo Admin cans.betta x cupangklaten, saya ingin mengirim bukti transfer Deposit Anggota Member (min. Rp 10.000).\n\nUsername: ${activeUsernameForWa}\nNominal Deposit: Rp `
   )}`;
@@ -182,23 +216,37 @@ export default function DaftarPesertaPage() {
               <>
                 <div className="dp-card-head">
                   <div>
+                    <span className="dp-status-badge ok" style={{ marginBottom: '8px' }}>
+                      <i className="fas fa-check-circle" />
+                      <span>Akun Anda Sudah Terdaftar</span>
+                    </span>
                     <h2 className="dp-card-title">
                       <i className="fas fa-wallet" style={{ fontSize: '1rem', color: 'var(--ed-ok, #34d399)' }} />
                       <span>Kartu Member &amp; Saldo Saya</span>
                     </h2>
                     <p className="dp-card-desc">
-                      Terhubung dengan akun Google: <strong>{session.user.email}</strong> (Hanya Anda &amp; Admin yang bisa melihat saldo ini).
+                      Terhubung dengan akun Google: <strong>{session.user.email}</strong> (Hanya Anda &amp; Admin yang bisa melihat saldo ini). Tidak perlu mendaftar ulang.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="dp-btn dp-btn-primary"
-                    style={{ padding: '8px 14px', fontSize: '12px' }}
-                    onClick={() => qrisRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                  >
-                    <i className="fas fa-qrcode" />
-                    <span>Top-Up Deposit</span>
-                  </button>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <Link
+                      href="/profil"
+                      className="dp-btn dp-btn-outline"
+                      style={{ padding: '8px 14px', fontSize: '12px' }}
+                    >
+                      <i className="fas fa-user" />
+                      <span>Profil Saya</span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="dp-btn dp-btn-primary"
+                      style={{ padding: '8px 14px', fontSize: '12px' }}
+                      onClick={() => qrisRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                    >
+                      <i className="fas fa-qrcode" />
+                      <span>Top-Up Deposit</span>
+                    </button>
+                  </div>
                 </div>
 
                 {(() => {
@@ -428,8 +476,62 @@ export default function DaftarPesertaPage() {
           </p>
         </section>
 
-        {/* ─── BAGIAN 2: FORM PENDAFTARAN MEMBER ────────────────────────── */}
-        {!myMember && (
+        {/* ─── BAGIAN 2: FORM PENDAFTARAN MEMBER / PENANDA SUDAH TERDAFTAR ── */}
+        {!myMember && localRegistered && !showFormAnyway ? (
+          <section ref={formRef} className="dp-card" aria-label="Status Sudah Terdaftar">
+            <div className="dp-status-box found" style={{ marginTop: 0 }}>
+              <span className="dp-status-badge ok">
+                <i className="fas fa-check-circle" />
+                <span>Akun Anda Sudah Terdaftar</span>
+              </span>
+              <h2 className="dp-card-title" style={{ margin: '6px 0 6px' }}>
+                Username: {localRegistered.name}
+              </h2>
+              <p style={{ margin: '0 0 14px', fontSize: '13px', color: 'var(--ed-ink-2)', lineHeight: 1.6 }}>
+                {submitState?.message ||
+                  'Data pendaftaran Anda sudah tersimpan di sistem. Anda tidak perlu mengisi form lagi agar data tidak dobel. Lanjutkan deposit minimal Rp 10.000 via QRIS di bawah atau login Google untuk memantau saldo Anda.'}
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="dp-btn dp-btn-primary"
+                  style={{ padding: '9px 14px', fontSize: '12.5px' }}
+                  onClick={() => qrisRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                >
+                  <i className="fas fa-qrcode" />
+                  <span>Lanjut Deposit QRIS ↓</span>
+                </button>
+                {authStatus !== 'authenticated' && (
+                  <button
+                    type="button"
+                    className="dp-btn dp-btn-outline"
+                    style={{ padding: '9px 14px', fontSize: '12.5px' }}
+                    onClick={() => signIn('google', { callbackUrl: '/daftar-peserta' })}
+                  >
+                    <i className="fab fa-google" />
+                    <span>Hubungkan Akun Google</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowFormAnyway(true)}
+                  style={{
+                    marginLeft: 'auto',
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--ed-ink-muted)',
+                    fontSize: '11.5px',
+                    textDecoration: 'underline',
+                    cursor: 'pointer',
+                    padding: '4px 6px',
+                  }}
+                >
+                  Daftarkan akun lain?
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : !myMember ? (
           <section ref={formRef} className="dp-card" aria-label="Form Pendaftaran Member">
             <div className="dp-card-head">
               <div>
@@ -539,10 +641,10 @@ export default function DaftarPesertaPage() {
               </div>
             </form>
           </section>
-        )}
+        ) : null}
 
         {/* ─── BAGIAN 3: DEPOSIT MINIMAL RP 10.000 VIA QRIS + KIRIM WA ──── */}
-        <section ref={qrisRef} className="dp-card" aria-label="Deposit QRIS Anggota Member">
+        <section id="qris" ref={qrisRef} className="dp-card" aria-label="Deposit QRIS Anggota Member">
           <div className="dp-card-head">
             <div>
               <h2 className="dp-card-title">

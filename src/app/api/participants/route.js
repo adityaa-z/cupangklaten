@@ -85,7 +85,34 @@ export async function POST(request) {
       );
     }
 
-    // Cek duplikat berdasarkan nomor WA ter-normalisasi
+    // 1. Cegah 1 akun Google mendaftar dua kali
+    if (userId || userEmail) {
+      const existingByAccount = await query(
+        `SELECT id, name, verification_status, deposit_balance
+         FROM participants
+         WHERE (user_id IS NOT NULL AND user_id = ?) OR (user_email IS NOT NULL AND LOWER(user_email) = LOWER(?))
+         LIMIT 1`,
+        [userId || -1, userEmail || '']
+      );
+      if (existingByAccount.length > 0) {
+        const ex = existingByAccount[0];
+        return NextResponse.json(
+          {
+            error: `Akun Google Anda sudah terdaftar sebagai Anggota Member (${ex.name}). Tidak perlu mendaftar ulang.`,
+            alreadyRegistered: true,
+            participant: {
+              id: ex.id,
+              name: ex.name,
+              verification_status: ex.verification_status || 'pending',
+              has_deposit: Number(ex.deposit_balance || 0) >= 10000,
+            },
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    // 2. Cek duplikat berdasarkan nomor WA ter-normalisasi
     const existing = await query(
       'SELECT id, user_id, user_email, name, verification_status, deposit_balance FROM participants WHERE whatsapp_normalized = ? LIMIT 1',
       [whatsapp_normalized]
@@ -113,13 +140,29 @@ export async function POST(request) {
 
       return NextResponse.json(
         {
-          error: 'Nomor WhatsApp ini sudah terdaftar sebelumnya.',
+          error: 'Nomor WhatsApp ini sudah terdaftar sebelumnya. Anda tidak perlu mendaftar ulang.',
           alreadyRegistered: true,
           participant: {
+            id: ex.id,
             name: ex.name,
             verification_status: ex.verification_status || 'pending',
             has_deposit: Number(ex.deposit_balance || 0) >= 10000,
           },
+        },
+        { status: 409 }
+      );
+    }
+
+    // 3. Cek duplikat berdasarkan Username (case-insensitive) agar tidak ada data ganda
+    const existingName = await query(
+      'SELECT id, name FROM participants WHERE LOWER(name) = LOWER(?) LIMIT 1',
+      [name]
+    );
+    if (existingName.length > 0) {
+      return NextResponse.json(
+        {
+          error: `Username "${name}" sudah terdaftar. Jika ini akun Anda, silakan cek status di kolom pencarian di atas; jika bukan, gunakan username lain.`,
+          duplicateUsername: true,
         },
         { status: 409 }
       );
