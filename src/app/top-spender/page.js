@@ -26,7 +26,7 @@ export default function TopSpenderPage() {
           <div style={{ marginTop: '14px' }}>
             <Link href="/daftar-peserta" className="dp-btn dp-btn-outline" style={{ padding: '8px 14px', fontSize: '12.5px' }}>
               <i className="fas fa-id-card" />
-              <span>Daftar / Cek Status Peserta</span>
+              <span>Daftar / Cek Status Member</span>
             </Link>
           </div>
         </section>

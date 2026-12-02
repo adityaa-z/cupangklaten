@@ -117,12 +117,12 @@ export default function DaftarPesertaPage() {
         <section className="dp-hero">
           <div className="dp-kicker">
             <i className="fas fa-id-card" />
-            <span>CANS.BETTA X CUPANGKLATEN · PESERTA LELANG &amp; PEMBELI</span>
+            <span>CANS.BETTA X CUPANGKLATEN · ANGGOTA MEMBER</span>
           </div>
-          <h1 className="dp-title">Pendaftaran Peserta &amp; Cek Status</h1>
+          <h1 className="dp-title">Anggota Member &amp; Cek Status</h1>
           <p className="dp-subtitle">
             Cukup daftar sekali agar transaksi lebih cepat. Cek terlebih dahulu apakah username atau nomor
-            WhatsApp kamu sudah terdaftar.
+            WhatsApp kamu sudah terdaftar sebagai anggota member.
           </p>
         </section>
 
@@ -341,7 +341,7 @@ export default function DaftarPesertaPage() {
                 disabled={submitting}
               >
                 <i className={submitting ? 'fas fa-spinner fa-spin' : 'fas fa-check'} />
-                <span>{submitting ? 'Menyimpan Pendaftaran...' : 'Daftar Sebagai Peserta'}</span>
+                <span>{submitting ? 'Menyimpan Pendaftaran...' : 'Daftar Anggota Member'}</span>
               </button>
             </div>
           </form>

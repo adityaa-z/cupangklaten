@@ -126,7 +126,7 @@ const Footer = () => {
               </Link>
               <Link href="/daftar-peserta" className="ed-footer-link">
                 <i className="fas fa-id-card" />
-                <span>Daftar Peserta Lelang</span>
+                <span>Anggota Member</span>
               </Link>
               <Link href="/game" className="ed-footer-link">
                 <i className="fas fa-gamepad" />

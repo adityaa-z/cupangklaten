@@ -85,7 +85,7 @@ const Navbar = () => {
               <i className="fas fa-fish" /> Stok &amp; Harga Ikan
             </Link>
             <Link href="/daftar-peserta" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
-              <i className="fas fa-id-card" /> Daftar Peserta Lelang
+              <i className="fas fa-id-card" /> Anggota Member
             </Link>
             <Link href="/top-spender" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
               <i className="fas fa-crown" /> Top Spender
