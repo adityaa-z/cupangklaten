@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import '@/app/homepage.css';
+import '@/app/daftar-peserta/daftar-peserta.css';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,9 +35,9 @@ export default function LoginPage() {
         setError('Email atau password salah!');
       } else {
         router.push('/');
-        router.refresh(); // Supaya status login di navbar terupdate
+        router.refresh();
       }
-    } catch (err) {
+    } catch {
       setError('Terjadi kesalahan. Silakan coba lagi.');
     } finally {
       setLoading(false);
@@ -43,65 +45,98 @@ export default function LoginPage() {
   };
 
   return (
-    <>
+    <div className="dp-page">
       <Navbar />
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg-light)', padding: '2rem' }}>
-        <div style={{ backgroundColor: 'white', padding: '2.5rem', borderRadius: '20px', boxShadow: '0 10px 25px rgba(0,0,0,0.05)', width: '100%', maxWidth: '450px' }}>
-          
-          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-            <h1 style={{ fontSize: '2rem', color: 'var(--primary-dark)', marginBottom: '0.5rem' }}>Selamat Datang</h1>
-            <p style={{ color: 'var(--text-muted)' }}>Silakan masuk untuk mengikuti lelang</p>
+
+      <main className="dp-main" style={{ maxWidth: '460px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div className="dp-card" style={{ marginBottom: 0 }}>
+          <div style={{ textAlign: 'center', marginBottom: '22px' }}>
+            <div className="dp-kicker" style={{ justifyContent: 'center' }}>
+              <span>CANS.BETTA X CUPANGKLATEN</span>
+            </div>
+            <h1 className="dp-title" style={{ fontSize: '2rem', marginBottom: '6px' }}>Masuk Akun</h1>
+            <p className="dp-subtitle" style={{ fontSize: '13px' }}>
+              Login untuk melihat saldo deposit pribadi atau mengakses panel Admin.
+            </p>
           </div>
 
           {error && (
-            <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.9rem', textAlign: 'center' }}>
+            <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#ef4444', padding: '10px 12px', borderRadius: '9px', marginBottom: '16px', fontSize: '13px', textAlign: 'center' }}>
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          <button
+            type="button"
+            onClick={() => signIn('google', { callbackUrl: '/' })}
+            className="dp-btn dp-btn-primary"
+            style={{ width: '100%', padding: '12px 16px', marginBottom: '16px' }}
+          >
+            <i className="fab fa-google" />
+            <span>Masuk dengan Google</span>
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0' }}>
+            <div style={{ flex: 1, height: '1px', background: 'var(--ed-rule-strong)' }} />
+            <span style={{ padding: '0 10px', color: 'var(--ed-ink-muted)', fontSize: '11px', fontFamily: 'var(--font-mono), monospace' }}>ATAU EMAIL</span>
+            <div style={{ flex: 1, height: '1px', background: 'var(--ed-rule-strong)' }} />
+          </div>
+
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500', fontSize: '0.9rem' }}>Email</label>
-              <input type="email" name="email" value={formData.email} onChange={handleChange} required
-                style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid #e5e7eb', outline: 'none' }} 
-                placeholder="nama@email.com" />
+              <label className="dp-label" htmlFor="login-email">Email</label>
+              <input
+                id="login-email"
+                type="email"
+                name="email"
+                className="dp-input"
+                value={formData.email}
+                onChange={handleChange}
+                required
+                placeholder="nama@email.com"
+              />
             </div>
 
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <label style={{ fontWeight: '500', fontSize: '0.9rem' }}>Password</label>
-                <a href="#" style={{ fontSize: '0.85rem', color: 'var(--primary-cyan)', textDecoration: 'none' }}>Lupa Password?</a>
-              </div>
-              <input type="password" name="password" value={formData.password} onChange={handleChange} required
-                style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid #e5e7eb', outline: 'none' }} 
-                placeholder="Masukkan password" />
+              <label className="dp-label" htmlFor="login-pass">Password</label>
+              <input
+                id="login-pass"
+                type="password"
+                name="password"
+                className="dp-input"
+                value={formData.password}
+                onChange={handleChange}
+                required
+                placeholder="Masukkan password"
+              />
             </div>
 
-            <button type="submit" disabled={loading}
-              style={{ width: '100%', padding: '1rem', backgroundColor: 'var(--primary-cyan)', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 'bold', fontSize: '1rem', cursor: loading ? 'not-allowed' : 'pointer', marginTop: '0.5rem', opacity: loading ? 0.7 : 1 }}>
-              {loading ? 'Memproses...' : 'Masuk Sekarang'}
+            <button
+              type="submit"
+              disabled={loading}
+              className="dp-btn dp-btn-outline"
+              style={{ width: '100%', padding: '12px 16px', marginTop: '2px' }}
+            >
+              {loading ? 'Memproses...' : 'Masuk dengan Email'}
             </button>
           </form>
 
-          <div style={{ display: 'flex', alignItems: 'center', margin: '1.5rem 0' }}>
-            <div style={{ flex: 1, height: '1px', backgroundColor: '#e5e7eb' }}></div>
-            <span style={{ padding: '0 10px', color: '#6b7280', fontSize: '0.9rem' }}>ATAU</span>
-            <div style={{ flex: 1, height: '1px', backgroundColor: '#e5e7eb' }}></div>
+          <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid var(--ed-rule)', display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'center' }}>
+            <Link href="/" className="dp-btn dp-btn-outline" style={{ width: '100%', fontSize: '12.5px' }}>
+              <i className="fas fa-arrow-left" />
+              <span>Lihat Katalog &amp; Stok Tanpa Login</span>
+            </Link>
+            <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--ed-ink-muted)' }}>
+              Belum punya akun?{' '}
+              <Link href="/daftar-peserta" style={{ color: 'var(--ed-ink)', fontWeight: 600 }}>
+                Daftar Anggota Member
+              </Link>
+            </p>
           </div>
-
-          <button onClick={() => signIn('google', { callbackUrl: '/' })}
-            style={{ width: '100%', padding: '0.8rem', backgroundColor: 'white', color: '#374151', border: '1px solid #d1d5db', borderRadius: '10px', fontWeight: '600', fontSize: '1rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
-            <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" style={{ width: '24px', height: '24px' }} />
-            Masuk dengan Google
-          </button>
-
-          <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.9rem', color: '#6b7280' }}>
-            Belum punya akun? <Link href="/register" style={{ color: 'var(--primary-cyan)', fontWeight: '600', textDecoration: 'none' }}>Daftar di sini</Link>
-          </p>
-
         </div>
-      </div>
+      </main>
+
       <Footer />
-    </>
+    </div>
   );
 }
