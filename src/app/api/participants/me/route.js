@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { query } from '@/lib/db';
+import { query, execute } from '@/lib/db';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
-import { ensureParticipantTables } from '@/lib/participantsDb';
+import { ensureParticipantTables, normalizeWhatsapp } from '@/lib/participantsDb';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,7 @@ export async function GET() {
     const userId = session.user.id ? Number(session.user.id) : null;
     const userEmail = session.user.email || '';
 
-    const rows = await query(
+    let rows = await query(
       `SELECT id, user_id, user_email, name, instagram, tiktok, whatsapp, city, verification_status, deposit_balance, created_at
        FROM participants
        WHERE (user_id IS NOT NULL AND user_id = ?) OR (user_email IS NOT NULL AND LOWER(user_email) = LOWER(?))
@@ -26,6 +26,30 @@ export async function GET() {
        LIMIT 1`,
       [userId || -1, userEmail]
     );
+
+    // Auto-link jika user sudah punya nomor WA di tabel users yang cocok dengan member yang belum terhubung akun Google
+    if (rows.length === 0 && userId) {
+      try {
+        const uRows = await query('SELECT phone FROM users WHERE id = ? LIMIT 1', [userId]);
+        const normPhone = normalizeWhatsapp(uRows[0]?.phone || '');
+        if (normPhone.length >= 9) {
+          const waMatch = await query(
+            `SELECT id, user_id, user_email, name, instagram, tiktok, whatsapp, city, verification_status, deposit_balance, created_at
+             FROM participants
+             WHERE whatsapp_normalized = ? AND (user_email IS NULL OR user_email = '')
+             ORDER BY id DESC LIMIT 1`,
+            [normPhone]
+          );
+          if (waMatch.length > 0) {
+            await execute(
+              'UPDATE participants SET user_id = ?, user_email = ? WHERE id = ?',
+              [userId, userEmail || null, waMatch[0].id]
+            );
+            rows = waMatch;
+          }
+        }
+      } catch (_) {}
+    }
 
     if (rows.length === 0) {
       return NextResponse.json({

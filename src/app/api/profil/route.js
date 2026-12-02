@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { query } from '@/lib/db';
+import { query, execute } from '@/lib/db';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
-import { ensureParticipantTables } from '@/lib/participantsDb';
+import { ensureParticipantTables, normalizeWhatsapp } from '@/lib/participantsDb';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,13 +32,34 @@ export async function GET() {
 
         try {
             await ensureParticipantTables();
-            const pRows = await query(
+            let pRows = await query(
                 `SELECT id, name, instagram, tiktok, whatsapp, city, verification_status, deposit_balance, created_at
                  FROM participants
                  WHERE (user_id IS NOT NULL AND user_id = ?) OR (user_email IS NOT NULL AND LOWER(user_email) = LOWER(?))
                  ORDER BY id DESC LIMIT 1`,
                 [Number(userId) || -1, user.email || '']
             );
+
+            // Auto-link jika user sudah punya nomor WA di profil akun yang cocok dengan member yang belum terhubung akun Google
+            if (pRows.length === 0 && user.phone) {
+                const normPhone = normalizeWhatsapp(user.phone);
+                if (normPhone.length >= 9) {
+                    const waMatch = await query(
+                        `SELECT id, name, instagram, tiktok, whatsapp, city, verification_status, deposit_balance, created_at
+                         FROM participants
+                         WHERE whatsapp_normalized = ? AND (user_email IS NULL OR user_email = '')
+                         ORDER BY id DESC LIMIT 1`,
+                        [normPhone]
+                    );
+                    if (waMatch.length > 0) {
+                        await execute(
+                            'UPDATE participants SET user_id = ?, user_email = ? WHERE id = ?',
+                            [Number(userId) || null, user.email || null, waMatch[0].id]
+                        );
+                        pRows = waMatch;
+                    }
+                }
+            }
 
             if (pRows.length > 0) {
                 const p = pRows[0];

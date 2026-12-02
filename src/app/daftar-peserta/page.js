@@ -222,10 +222,10 @@ export default function DaftarPesertaPage() {
                     </span>
                     <h2 className="dp-card-title">
                       <i className="fas fa-wallet" style={{ fontSize: '1rem', color: 'var(--ed-ok, #34d399)' }} />
-                      <span>Kartu Member &amp; Saldo Saya</span>
+                      <span>Halo, {myMember.name}</span>
                     </h2>
                     <p className="dp-card-desc">
-                      Terhubung dengan akun Google: <strong>{session.user.email}</strong> (Hanya Anda &amp; Admin yang bisa melihat saldo ini). Tidak perlu mendaftar ulang.
+                      Kartu Member &amp; Saldo Pribadi Anda (hanya Anda &amp; Admin yang bisa melihat nominal saldo ini). Tidak perlu mendaftar ulang.
                     </p>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -335,12 +335,12 @@ export default function DaftarPesertaPage() {
             ) : (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--ed-ink)' }}>
-                    <i className="fab fa-google" style={{ marginRight: '7px', color: '#38bdf8' }} />
-                    Login sebagai {session.user.email}
+                  <div style={{ fontWeight: 700, fontSize: '14.5px', color: 'var(--ed-ink)' }}>
+                    <i className="fas fa-hand-sparkles" style={{ marginRight: '7px', color: '#fbbf24' }} />
+                    Hai kawan, Anda belum mendaftar Anggota Member!
                   </div>
-                  <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--ed-ink-2)' }}>
-                    Akun Google kamu belum terhubung ke data Anggota Member. Isi form di bawah (pakai nomor WA yang sama jika sudah pernah didaftarkan Admin) agar saldo deposit tampil otomatis di sini.
+                  <p style={{ margin: '5px 0 0', fontSize: '12.5px', color: 'var(--ed-ink-2)', lineHeight: 1.55 }}>
+                    Isi form pendaftaran di bawah ini agar status &amp; saldo deposit tampil otomatis di sini. Jika sebelumnya sudah pernah daftar tanpa login atau didaftarkan Admin, masukkan <strong>Nomor WhatsApp yang sama</strong> agar akun langsung terhubung tanpa data dobel.
                   </p>
                 </div>
                 <button
@@ -349,7 +349,7 @@ export default function DaftarPesertaPage() {
                   style={{ padding: '8px 14px', fontSize: '12px' }}
                   onClick={() => formRef.current?.scrollIntoView({ behavior: 'smooth' })}
                 >
-                  Lengkapi Data Member ↓
+                  Daftar Sekarang ↓
                 </button>
               </div>
             )
