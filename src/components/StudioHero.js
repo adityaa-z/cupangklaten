@@ -185,7 +185,7 @@ export default function StudioHero() {
             <div className="ed-ledger">
               <div className="ed-ledger-cell">
                 <span className="ed-ledger-label">Berdiri Sejak</span>
-                <strong className="ed-ledger-val">Des 2022</strong>
+                <strong className="ed-ledger-val">12-12-2022</strong>
               </div>
               <div className="ed-ledger-cell">
                 <span className="ed-ledger-label">Kualitas</span>
