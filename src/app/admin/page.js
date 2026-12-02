@@ -608,7 +608,7 @@ export default function AdminPage() {
         'Produk': products.length,
         'Prestasi': achievements.length,
         'Galeri Hero': heroGallery.length,
-        'Peserta': participants.length,
+        'Anggota Member': participants.length,
         'FAQ': faqs.length,
         'Blog': articles.length,
     };
@@ -624,10 +624,10 @@ export default function AdminPage() {
                     </div>
                 </div>
                 <div className="sidebar-nav">
-                    {['Produk', 'Prestasi', 'Galeri Hero', 'Peserta', 'Transaksi', 'Top Spender', 'Member', 'Promo', 'FAQ', 'Blog'].map(tab => (
+                    {['Produk', 'Prestasi', 'Galeri Hero', 'Anggota Member', 'Transaksi', 'Top Spender', 'Promo', 'FAQ', 'Blog'].map(tab => (
                         <div key={tab} className={`nav-item ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}>
                             <span className="nav-item-left">
-                                <i className={`fas fa-${tab === 'Produk' ? 'box' : tab === 'Prestasi' ? 'trophy' : tab === 'Galeri Hero' ? 'images' : tab === 'Peserta' ? 'id-card' : tab === 'Transaksi' ? 'receipt' : tab === 'Top Spender' ? 'crown' : tab === 'Member' ? 'users' : tab === 'Promo' ? 'bullhorn' : tab === 'FAQ' ? 'question-circle' : 'newspaper'}`}></i>
+                                <i className={`fas fa-${tab === 'Produk' ? 'box' : tab === 'Prestasi' ? 'trophy' : tab === 'Galeri Hero' ? 'images' : tab === 'Anggota Member' ? 'id-card' : tab === 'Transaksi' ? 'receipt' : tab === 'Top Spender' ? 'crown' : tab === 'Promo' ? 'bullhorn' : tab === 'FAQ' ? 'question-circle' : 'newspaper'}`}></i>
                                 <span>{tab}</span>
                             </span>
                             {tabCounts[tab] !== undefined && (
@@ -764,7 +764,7 @@ export default function AdminPage() {
                         </div>
                     )}
 
-                    {activeTab === 'Peserta' && (
+                    {activeTab === 'Anggota Member' && (
                         <PesertaAdminTab
                             participants={participants}
                             onRefresh={fetchData}
