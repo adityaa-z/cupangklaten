@@ -10,6 +10,8 @@ import {
 } from '@/app/actions/promo';
 
 import './admin.css';
+import TopSpenderBoard from '@/components/TopSpenderBoard';
+import { PesertaAdminTab, TransaksiAdminTab, QuickTransactionModal } from './ParticipantsAndTxManager';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +63,9 @@ export default function AdminPage() {
     const [products, setProducts] = useState([]);
     const [achievements, setAchievements] = useState([]);
     const [heroGallery, setHeroGallery] = useState([]);
+    const [participants, setParticipants] = useState([]);
+    const [txRefreshTrigger, setTxRefreshTrigger] = useState(0);
+    const [quickTxModal, setQuickTxModal] = useState({ open: false, participant: null });
     const [faqs, setFaqs] = useState([]);
     const [reviews, setReviews] = useState([]);
     const [members, setMembers] = useState([]);
@@ -138,10 +143,11 @@ export default function AdminPage() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [pRes, achRes, hgRes, fRes, rRes, mRes, aRes, artRes] = await Promise.all([
+            const [pRes, achRes, hgRes, partRes, fRes, rRes, mRes, aRes, artRes] = await Promise.all([
                 fetch('/api/admin/products/'),
                 fetch('/api/admin/achievements/'),
                 fetch('/api/admin/hero-gallery/'),
+                fetch('/api/admin/participants/'),
                 fetch('/api/admin/faq/'),
                 fetch('/api/admin/reviews/'),
                 fetch('/api/admin/members/'),
@@ -152,6 +158,7 @@ export default function AdminPage() {
             if (pRes.ok) setProducts(await pRes.json());
             if (achRes && achRes.ok) setAchievements(await achRes.json());
             if (hgRes && hgRes.ok) setHeroGallery(await hgRes.json());
+            if (partRes && partRes.ok) setParticipants(await partRes.json());
             if (fRes.ok) setFaqs(await fRes.json());
             if (rRes.ok) setReviews(await rRes.json());
             if (mRes.ok) setMembers(await mRes.json());
@@ -601,6 +608,7 @@ export default function AdminPage() {
         'Produk': products.length,
         'Prestasi': achievements.length,
         'Galeri Hero': heroGallery.length,
+        'Peserta': participants.length,
         'FAQ': faqs.length,
         'Ulasan': reviews.length,
         'Blog': articles.length,
@@ -617,10 +625,10 @@ export default function AdminPage() {
                     </div>
                 </div>
                 <div className="sidebar-nav">
-                    {['Produk', 'Prestasi', 'Galeri Hero', 'Lelang', 'Member', 'Pesanan', 'Promo', 'FAQ', 'Statistik', 'Ulasan', 'Blog'].map(tab => (
+                    {['Produk', 'Prestasi', 'Galeri Hero', 'Peserta', 'Transaksi', 'Top Spender', 'Lelang', 'Member', 'Pesanan', 'Promo', 'FAQ', 'Statistik', 'Ulasan', 'Blog'].map(tab => (
                         <div key={tab} className={`nav-item ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}>
                             <span className="nav-item-left">
-                                <i className={`fas fa-${tab === 'Produk' ? 'box' : tab === 'Prestasi' ? 'trophy' : tab === 'Galeri Hero' ? 'images' : tab === 'Lelang' ? 'gavel' : tab === 'Member' ? 'users' : tab === 'Pesanan' ? 'shopping-cart' : tab === 'Promo' ? 'bullhorn' : tab === 'FAQ' ? 'question-circle' : tab === 'Statistik' ? 'chart-line' : tab === 'Ulasan' ? 'star' : 'newspaper'}`}></i>
+                                <i className={`fas fa-${tab === 'Produk' ? 'box' : tab === 'Prestasi' ? 'trophy' : tab === 'Galeri Hero' ? 'images' : tab === 'Peserta' ? 'id-card' : tab === 'Transaksi' ? 'receipt' : tab === 'Top Spender' ? 'crown' : tab === 'Lelang' ? 'gavel' : tab === 'Member' ? 'users' : tab === 'Pesanan' ? 'shopping-cart' : tab === 'Promo' ? 'bullhorn' : tab === 'FAQ' ? 'question-circle' : tab === 'Statistik' ? 'chart-line' : tab === 'Ulasan' ? 'star' : 'newspaper'}`}></i>
                                 <span>{tab}</span>
                             </span>
                             {tabCounts[tab] !== undefined && (
@@ -754,6 +762,46 @@ export default function AdminPage() {
                                     </tbody>
                                 </table>
                             </div>
+                        </div>
+                    )}
+
+                    {activeTab === 'Peserta' && (
+                        <PesertaAdminTab
+                            participants={participants}
+                            onRefresh={fetchData}
+                            onToast={(msg) => showToast(msg)}
+                            onOpenQuickTx={(participant) => setQuickTxModal({ open: true, participant })}
+                        />
+                    )}
+
+                    {activeTab === 'Transaksi' && (
+                        <TransaksiAdminTab
+                            refreshTrigger={txRefreshTrigger}
+                            onOpenQuickTx={(participant) => setQuickTxModal({ open: true, participant })}
+                            onAfterDelete={() => {
+                                fetchData();
+                                setTxRefreshTrigger((n) => n + 1);
+                            }}
+                            onToast={(msg) => showToast(msg)}
+                        />
+                    )}
+
+                    {activeTab === 'Top Spender' && (
+                        <div className="tab-view">
+                            <div className="dashboard-controls">
+                                <span style={{ fontSize: '0.85rem', color: 'var(--adm-ink-muted)' }}>
+                                    Peringkat otomatis dihitung dari transaksi peserta sesuai rentang tanggal yang dipilih.
+                                </span>
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    style={{ width: 'auto' }}
+                                    onClick={() => setQuickTxModal({ open: true, participant: null })}
+                                >
+                                    <i className="fas fa-plus" /> Catat Transaksi Harian
+                                </button>
+                            </div>
+                            <TopSpenderBoard refreshTrigger={txRefreshTrigger} />
                         </div>
                     )}
 
@@ -2460,6 +2508,20 @@ export default function AdminPage() {
             )}
             
             {/* Toast Notification */}
+            <QuickTransactionModal
+                open={quickTxModal.open}
+                participants={participants}
+                preselectedParticipant={quickTxModal.participant}
+                onClose={() => setQuickTxModal({ open: false, participant: null })}
+                onParticipantCreated={fetchData}
+                onSaved={() => {
+                    setQuickTxModal({ open: false, participant: null });
+                    fetchData();
+                    setTxRefreshTrigger((n) => n + 1);
+                    showToast('Transaksi berhasil disimpan & masuk ke Keuangan!');
+                }}
+            />
+
             {toast.show && (
                 <div className={`toast-notification ${toast.type}`}>
                     <i className={`fas fa-${toast.type === 'success' ? 'check-circle' : 'exclamation-circle'}`}></i>

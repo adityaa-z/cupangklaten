@@ -1,0 +1,838 @@
+'use client';
+
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+
+const formatRp = (n) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+
+function getWibToday() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+}
+
+function getMonthStart() {
+  return `${getWibToday().slice(0, 7)}-01`;
+}
+
+/* ─── Modal Tambah / Edit Peserta ─────────────────────────────────────────── */
+function ParticipantFormModal({ open, initial, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    name: '',
+    social_username: '',
+    whatsapp: '',
+    city: '',
+    interest_category: 'Keduanya',
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setError('');
+    if (initial) {
+      setForm({
+        name: initial.name || '',
+        social_username: initial.social_username || '',
+        whatsapp: initial.whatsapp || '',
+        city: initial.city || '',
+        interest_category: initial.interest_category || 'Keduanya',
+      });
+    } else {
+      setForm({
+        name: '',
+        social_username: '',
+        whatsapp: '',
+        city: '',
+        interest_category: 'Keduanya',
+      });
+    }
+  }, [open, initial]);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const payload = initial?.id ? { ...form, id: initial.id } : form;
+      const res = await fetch('/api/admin/participants/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Gagal menyimpan data peserta.');
+        return;
+      }
+      onSaved(data.participant || payload);
+    } catch {
+      setError('Gagal menghubungi server.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-container" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3 className="modal-title">{initial?.id ? 'Edit Peserta' : 'Daftar Peserta Baru'}</h3>
+          <button type="button" className="btn-close" onClick={onClose}>&times;</button>
+        </div>
+        <div className="modal-body">
+          {error && (
+            <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--adm-danger-bg)', color: 'var(--adm-danger)', fontSize: '12.5px', marginBottom: '12px' }}>
+              {error}
+            </div>
+          )}
+          <form onSubmit={handleSubmit}>
+            <div className="form-row">
+              <div className="form-group">
+                <label>Nama Lengkap / Panggilan *</label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="Contoh: Aditya"
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Username TikTok / IG</label>
+                <input
+                  type="text"
+                  value={form.social_username}
+                  onChange={(e) => setForm({ ...form, social_username: e.target.value })}
+                  placeholder="Contoh: @adityaa.cb"
+                />
+              </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label>Nomor WhatsApp *</label>
+                <input
+                  type="tel"
+                  value={form.whatsapp}
+                  onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                  placeholder="08xxxxxxxxxx"
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Alamat / Kota Domisili *</label>
+                <input
+                  type="text"
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  placeholder="Contoh: Klaten"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label>Kategori Minat *</label>
+              <select
+                value={form.interest_category}
+                onChange={(e) => setForm({ ...form, interest_category: e.target.value })}
+              >
+                <option value="Lelang">Lelang</option>
+                <option value="Pembelian Reguler">Pembelian Reguler</option>
+                <option value="Keduanya">Keduanya</option>
+              </select>
+            </div>
+
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Menyimpan...' : 'Simpan Data Peserta'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Modal Catat Transaksi Harian (Searchable Autocomplete + Quick Add) ──── */
+export function QuickTransactionModal({
+  open,
+  participants,
+  preselectedParticipant,
+  onClose,
+  onSaved,
+  onParticipantCreated,
+}) {
+  const [searchText, setSearchText] = useState('');
+  const [selectedParticipant, setSelectedParticipant] = useState(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  const [txType, setTxType] = useState('Lelang');
+  const [qty, setQty] = useState(1);
+  const [amount, setAmount] = useState('');
+  const [notes, setNotes] = useState('');
+  const [txDate, setTxDate] = useState(() => getWibToday());
+  const [segmen, setSegmen] = useState('showroom');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  // Inline quick register participant modal
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setError('');
+    setTxType('Lelang');
+    setQty(1);
+    setAmount('');
+    setNotes('');
+    setTxDate(getWibToday());
+    setSegmen('showroom');
+    setDropdownOpen(false);
+    if (preselectedParticipant) {
+      setSelectedParticipant(preselectedParticipant);
+      setSearchText(`${preselectedParticipant.name} (${preselectedParticipant.whatsapp})`);
+    } else {
+      setSelectedParticipant(null);
+      setSearchText('');
+    }
+  }, [open, preselectedParticipant]);
+
+  const filteredParticipants = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    if (!q) return participants.slice(0, 12);
+    return participants
+      .filter((p) => {
+        return (
+          (p.name || '').toLowerCase().includes(q) ||
+          (p.social_username || '').toLowerCase().includes(q) ||
+          (p.whatsapp || '').toLowerCase().includes(q) ||
+          (p.city || '').toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 12);
+  }, [participants, searchText]);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedParticipant?.id) {
+      setError('Silakan pilih peserta dari daftar pencarian atau klik "+ Daftar Peserta Baru".');
+      return;
+    }
+    if (!amount || Number(amount) <= 0) {
+      setError('Total nominal pembelian wajib lebih dari 0.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/transactions/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          participant_id: selectedParticipant.id,
+          transaction_type: txType,
+          qty: Number(qty) || 1,
+          amount: Number(amount),
+          notes,
+          transaction_date: txDate,
+          segmen,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Gagal mencatat transaksi.');
+        return;
+      }
+      onSaved();
+    } catch {
+      setError('Gagal menghubungi server.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="modal-overlay" onClick={onClose}>
+        <div className="modal-container" style={{ maxWidth: '600px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-header">
+            <h3 className="modal-title">Catat Transaksi Harian</h3>
+            <button type="button" className="btn-close" onClick={onClose}>&times;</button>
+          </div>
+          <div className="modal-body">
+            {error && (
+              <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--adm-danger-bg)', color: 'var(--adm-danger)', fontSize: '12.5px', marginBottom: '12px' }}>
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit}>
+              {/* Searchable Autocomplete Peserta + Quick Add */}
+              <div className="form-group" style={{ position: 'relative' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ margin: 0 }}>Pilih Peserta / Pembeli *</label>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ padding: '4px 10px', fontSize: '11px' }}
+                    onClick={() => setShowQuickAdd(true)}
+                  >
+                    <i className="fas fa-user-plus" /> + Daftar Peserta Baru
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  value={searchText}
+                  onFocus={() => setDropdownOpen(true)}
+                  onChange={(e) => {
+                    setSearchText(e.target.value);
+                    setSelectedParticipant(null);
+                    setDropdownOpen(true);
+                  }}
+                  placeholder="Ketik nama, username, atau nomor WA peserta..."
+                  autoComplete="off"
+                />
+
+                {selectedParticipant && (
+                  <div style={{ marginTop: '6px', padding: '7px 10px', borderRadius: '7px', background: 'var(--adm-ok-bg)', color: 'var(--adm-ok)', fontSize: '12px', fontWeight: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>
+                      <i className="fas fa-check-circle" style={{ marginRight: '6px' }} />
+                      {selectedParticipant.name} · {selectedParticipant.whatsapp} ({selectedParticipant.city})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedParticipant(null);
+                        setSearchText('');
+                        setDropdownOpen(true);
+                      }}
+                      style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '12px' }}
+                    >
+                      Ganti
+                    </button>
+                  </div>
+                )}
+
+                {dropdownOpen && !selectedParticipant && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      left: 0,
+                      right: 0,
+                      zIndex: 40,
+                      marginTop: '4px',
+                      maxHeight: '210px',
+                      overflowY: 'auto',
+                      background: 'var(--adm-surface)',
+                      border: '1px solid var(--adm-rule-strong)',
+                      borderRadius: '10px',
+                      boxShadow: 'var(--adm-shadow)',
+                    }}
+                  >
+                    {filteredParticipants.length === 0 ? (
+                      <div style={{ padding: '12px', fontSize: '12.5px', color: 'var(--adm-ink-muted)', textAlign: 'center' }}>
+                        Peserta tidak ditemukan. Klik <strong>&ldquo;+ Daftar Peserta Baru&rdquo;</strong> di kanan atas.
+                      </div>
+                    ) : (
+                      filteredParticipants.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedParticipant(p);
+                            setSearchText(`${p.name} (${p.whatsapp})`);
+                            setDropdownOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            textAlign: 'left',
+                            padding: '10px 12px',
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: '1px solid var(--adm-rule)',
+                            color: 'var(--adm-ink)',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '8px',
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '13px' }}>{p.name}</div>
+                            <div style={{ fontSize: '11px', color: 'var(--adm-ink-muted)' }}>
+                              {p.whatsapp} {p.social_username ? `· ${p.social_username}` : ''} · {p.city}
+                            </div>
+                          </div>
+                          <span className="status-badge status-tersedia" style={{ fontSize: '9.5px' }}>
+                            {p.interest_category}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Jenis Transaksi *</label>
+                  <select value={txType} onChange={(e) => setTxType(e.target.value)}>
+                    <option value="Lelang">Lelang</option>
+                    <option value="Pembelian Reguler">Pembelian Reguler</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Tanggal Transaksi *</label>
+                  <input
+                    type="date"
+                    value={txDate}
+                    onChange={(e) => setTxDate(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Jumlah Ikan (Ekor) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={qty}
+                    onChange={(e) => setQty(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Total Nominal Pembelian (Rp) *</label>
+                  <input
+                    type="number"
+                    min="1000"
+                    step="500"
+                    placeholder="Contoh: 150000"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Catatan Singkat (Jenis Ikan / Kode Rak)</label>
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Contoh: Plakat Koi Rak B2"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Masuk ke Keuangan Segmen</label>
+                  <select value={segmen} onChange={(e) => setSegmen(e.target.value)}>
+                    <option value="showroom">Showroom (Otomatis Pemasukan)</option>
+                    <option value="grosir">Grosir (Otomatis Pemasukan)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ fontSize: '11.5px', color: 'var(--adm-ink-muted)', marginBottom: '14px' }}>
+                <i className="fas fa-link" style={{ marginRight: '5px' }} />
+                Transaksi ini otomatis menambah total belanja peserta, peringkat Top Spender, dan tercatat sebagai pemasukan di modul Keuangan.
+              </div>
+
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <i className="fas fa-save" />
+                <span>{saving ? 'Menyimpan Transaksi...' : 'Simpan Transaksi'}</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      {/* Inline Quick Register Modal */}
+      <ParticipantFormModal
+        open={showQuickAdd}
+        initial={null}
+        onClose={() => setShowQuickAdd(false)}
+        onSaved={(newParticipant) => {
+          setShowQuickAdd(false);
+          onParticipantCreated();
+          if (newParticipant?.id) {
+            setSelectedParticipant(newParticipant);
+            setSearchText(`${newParticipant.name} (${newParticipant.whatsapp})`);
+            setDropdownOpen(false);
+          }
+        }}
+      />
+    </>
+  );
+}
+
+/* ─── TAB: PESERTA LELANG & PEMBELI ───────────────────────────────────────── */
+export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickTx }) {
+  const [searchQ, setSearchQ] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+
+  const filtered = useMemo(() => {
+    const q = searchQ.trim().toLowerCase();
+    if (!q) return participants;
+    return participants.filter(
+      (p) =>
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.social_username || '').toLowerCase().includes(q) ||
+        (p.whatsapp || '').toLowerCase().includes(q) ||
+        (p.city || '').toLowerCase().includes(q)
+    );
+  }, [participants, searchQ]);
+
+  const handleDelete = async (id) => {
+    if (!confirm('Hapus data peserta ini?')) return;
+    const res = await fetch(`/api/admin/participants/?id=${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      onToast('Peserta berhasil dihapus.');
+      onRefresh();
+    }
+  };
+
+  return (
+    <div className="tab-view">
+      <div className="dashboard-controls">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', flex: 1 }}>
+          <input
+            type="text"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="Cek status / cari Nama, Username, WA, atau Kota..."
+            style={{
+              minWidth: '240px',
+              flex: '1 1 260px',
+              maxWidth: '400px',
+              padding: '9px 12px',
+              borderRadius: '8px',
+              border: '1px solid var(--adm-rule-strong)',
+              background: 'var(--adm-surface)',
+              color: 'var(--adm-ink)',
+              fontSize: '13px',
+            }}
+          />
+          {searchQ.trim() && (
+            <span
+              className={`status-badge ${filtered.length > 0 ? 'status-tersedia' : 'status-terjual'}`}
+            >
+              {filtered.length > 0 ? `Sudah Terdaftar (${filtered.length})` : 'Belum Terdaftar'}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary"
+          style={{ width: 'auto' }}
+          onClick={() => {
+            setEditing(null);
+            setModalOpen(true);
+          }}
+        >
+          <i className="fas fa-user-plus" /> + Daftar Peserta Baru
+        </button>
+      </div>
+
+      <div className="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama &amp; Sosmed</th>
+              <th>WhatsApp</th>
+              <th>Domisili</th>
+              <th>Minat</th>
+              <th>Total Belanja</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--adm-ink-muted)' }}>
+                  {searchQ.trim()
+                    ? `Nama/WA "${searchQ}" belum terdaftar. Klik "+ Daftar Peserta Baru" untuk mendaftarkannya.`
+                    : 'Belum ada data peserta terdaftar.'}
+                </td>
+              </tr>
+            ) : (
+              filtered.map((p) => (
+                <tr key={p.id}>
+                  <td data-label="Nama">
+                    <div style={{ fontWeight: 700 }}>{p.name}</div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--adm-ink-muted)' }}>
+                      {p.social_username || '-'}
+                    </div>
+                  </td>
+                  <td data-label="WhatsApp" style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '12px' }}>
+                    <a
+                      href={`https://wa.me/${p.whatsapp_normalized || p.whatsapp}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: 'var(--adm-ok)', textDecoration: 'none' }}
+                    >
+                      <i className="fab fa-whatsapp" style={{ marginRight: '5px' }} />
+                      {p.whatsapp}
+                    </a>
+                  </td>
+                  <td data-label="Domisili">{p.city}</td>
+                  <td data-label="Minat">
+                    <span className="status-badge status-tersedia">{p.interest_category}</span>
+                  </td>
+                  <td data-label="Total Belanja">
+                    <div style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700 }}>
+                      {formatRp(p.total_spent)}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--adm-ink-muted)' }}>
+                      {p.total_fish} ekor · {p.total_tx} transaksi
+                    </div>
+                  </td>
+                  <td data-label="Aksi" className="action-btns">
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      title="Catat Transaksi Pembelian"
+                      onClick={() => onOpenQuickTx(p)}
+                      style={{ color: 'var(--adm-ok)' }}
+                    >
+                      <i className="fas fa-plus" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      title="Edit Peserta"
+                      onClick={() => {
+                        setEditing(p);
+                        setModalOpen(true);
+                      }}
+                    >
+                      <i className="fas fa-edit" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-icon delete"
+                      title="Hapus Peserta"
+                      onClick={() => handleDelete(p.id)}
+                    >
+                      <i className="fas fa-trash" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <ParticipantFormModal
+        open={modalOpen}
+        initial={editing}
+        onClose={() => setModalOpen(false)}
+        onSaved={() => {
+          setModalOpen(false);
+          onToast('Data peserta berhasil disimpan!');
+          onRefresh();
+        }}
+      />
+    </div>
+  );
+}
+
+/* ─── TAB: TRANSAKSI HARIAN PESERTA ───────────────────────────────────────── */
+export function TransaksiAdminTab({ onOpenQuickTx, refreshTrigger, onAfterDelete, onToast }) {
+  const [preset, setPreset] = useState('month');
+  const [startDate, setStartDate] = useState(() => getMonthStart());
+  const [endDate, setEndDate] = useState(() => getWibToday());
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadTx = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (startDate) params.set('startDate', startDate);
+      if (endDate) params.set('endDate', endDate);
+      const res = await fetch(`/api/admin/transactions/?${params.toString()}`);
+      if (res.ok) setRows(await res.json());
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [startDate, endDate]);
+
+  useEffect(() => {
+    loadTx();
+  }, [loadTx, refreshTrigger]);
+
+  const applyPreset = (key) => {
+    const today = getWibToday();
+    setPreset(key);
+    if (key === 'today') {
+      setStartDate(today);
+      setEndDate(today);
+    } else if (key === 'month') {
+      setStartDate(getMonthStart());
+      setEndDate(today);
+    } else {
+      setStartDate('');
+      setEndDate('');
+    }
+  };
+
+  const handleDeleteTx = async (id) => {
+    if (!confirm('Hapus transaksi ini? Pemasukan terkait di modul Keuangan juga akan ikut dihapus.')) return;
+    const res = await fetch(`/api/admin/transactions/?id=${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      onToast('Transaksi dihapus & Keuangan disinkronkan.');
+      loadTx();
+      onAfterDelete();
+    }
+  };
+
+  const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+  const totalFish = rows.reduce((s, r) => s + r.qty, 0);
+
+  return (
+    <div className="tab-view">
+      <div className="dashboard-controls">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          {[
+            { id: 'today', label: 'Hari Ini' },
+            { id: 'month', label: 'Bulan Ini' },
+            { id: 'all', label: 'Semua' },
+          ].map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`btn ${preset === p.id ? 'btn-primary' : 'btn-outline'}`}
+              style={{ width: 'auto', padding: '7px 12px', fontSize: '12px' }}
+              onClick={() => applyPreset(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
+
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => {
+              setPreset('custom');
+              setStartDate(e.target.value);
+            }}
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--adm-rule-strong)', background: 'var(--adm-surface)', color: 'var(--adm-ink)', fontSize: '12px' }}
+          />
+          <span style={{ color: 'var(--adm-ink-muted)', fontSize: '12px' }}>s/d</span>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => {
+              setPreset('custom');
+              setEndDate(e.target.value);
+            }}
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--adm-rule-strong)', background: 'var(--adm-surface)', color: 'var(--adm-ink)', fontSize: '12px' }}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary"
+          style={{ width: 'auto' }}
+          onClick={() => onOpenQuickTx(null)}
+        >
+          <i className="fas fa-plus" /> Catat Transaksi Harian
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '14px', fontSize: '12.5px', fontFamily: 'var(--font-mono), monospace', color: 'var(--adm-ink-2)' }}>
+        <span>Total Transaksi: <strong style={{ color: 'var(--adm-ink)' }}>{rows.length}</strong></span>
+        <span>·</span>
+        <span>Total Ikan: <strong style={{ color: 'var(--adm-ink)' }}>{totalFish} ekor</strong></span>
+        <span>·</span>
+        <span>Total Nominal: <strong style={{ color: 'var(--adm-ok)' }}>{formatRp(totalAmount)}</strong></span>
+      </div>
+
+      <div className="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Peserta / Pembeli</th>
+              <th>Jenis</th>
+              <th>Qty</th>
+              <th>Nominal</th>
+              <th>Catatan</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--adm-ink-muted)' }}>
+                  Memuat riwayat transaksi...
+                </td>
+              </tr>
+            ) : rows.length === 0 ? (
+              <tr>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--adm-ink-muted)' }}>
+                  Belum ada transaksi harian pada periode ini.
+                </td>
+              </tr>
+            ) : (
+              rows.map((r) => (
+                <tr key={r.id}>
+                  <td data-label="Tanggal" style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '12px', whiteSpace: 'nowrap' }}>
+                    {new Date(r.transaction_date).toLocaleDateString('id-ID', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </td>
+                  <td data-label="Peserta">
+                    <div style={{ fontWeight: 700 }}>{r.participant_name}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--adm-ink-muted)' }}>
+                      {r.whatsapp} {r.social_username ? `· ${r.social_username}` : ''}
+                    </div>
+                  </td>
+                  <td data-label="Jenis">
+                    <span className="status-badge status-tersedia">{r.transaction_type}</span>
+                  </td>
+                  <td data-label="Qty" style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700 }}>
+                    {r.qty} ekor
+                  </td>
+                  <td data-label="Nominal" style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700, color: 'var(--adm-ok)' }}>
+                    {formatRp(r.amount)}
+                  </td>
+                  <td data-label="Catatan" style={{ fontSize: '12.5px', color: 'var(--adm-ink-2)' }}>
+                    {r.notes || '-'}
+                  </td>
+                  <td data-label="Aksi" className="action-btns">
+                    <button
+                      type="button"
+                      className="btn-icon delete"
+                      title="Hapus Transaksi"
+                      onClick={() => handleDeleteTx(r.id)}
+                    >
+                      <i className="fas fa-trash" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

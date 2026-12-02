@@ -22,7 +22,13 @@ const getNow = () => {
     });
 };
 
-const getToday = () => new Date().toISOString().split('T')[0];
+const getToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+
+const getDaysAgo = (days) => {
+    const d = new Date();
+    d.setDate(d.getDate() - days);
+    return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+};
 
 const emptyFormPengeluaran = () => ({ tanggal: getToday(), pengeluaran: '', harga: '', keterangan: '' });
 const emptyFormPemasukan = () => ({ tanggal: getToday(), keterangan: '', pendapatan_kotor: '' });
@@ -42,7 +48,9 @@ export default function KeuanganPage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [activeInputTab, setActiveInputTab] = useState('pengeluaran');
-    const [filterDate, setFilterDate] = useState(getToday());
+    const [filterPreset, setFilterPreset] = useState('1bulan'); // 'today' | '1bulan' | '3bulan' | 'all' | 'custom'
+    const [filterStartDate, setFilterStartDate] = useState(() => getDaysAgo(30));
+    const [filterEndDate, setFilterEndDate] = useState(() => getToday());
     const [editingCell, setEditingCell] = useState(null);
     const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
 
@@ -168,23 +176,34 @@ export default function KeuanganPage() {
     // Data aktif berdasarkan segmen
     const activeData = activeSegmen === 'showroom' ? dataShowroom : dataGrosir;
 
-    // Filter data
-    const getLast30Days = () => {
-        const d = new Date();
-        d.setDate(d.getDate() - 30);
-        return d.toLocaleDateString('en-CA');
+    const applyDatePreset = (presetKey) => {
+        const today = getToday();
+        setFilterPreset(presetKey);
+        if (presetKey === 'today') {
+            setFilterStartDate(today);
+            setFilterEndDate(today);
+        } else if (presetKey === '1bulan') {
+            setFilterStartDate(getDaysAgo(30));
+            setFilterEndDate(today);
+        } else if (presetKey === '3bulan') {
+            setFilterStartDate(getDaysAgo(90));
+            setFilterEndDate(today);
+        } else if (presetKey === 'all') {
+            setFilterStartDate('');
+            setFilterEndDate('');
+        }
     };
 
-    const filteredKeuangan = (() => {
-        if (filterDate === 'all') return activeData.keuangan;
-        if (filterDate === '1bulan') return activeData.keuangan.filter(k => new Date(k.tanggal).toLocaleDateString('en-CA') >= getLast30Days());
-        return activeData.keuangan.filter(k => new Date(k.tanggal).toLocaleDateString('en-CA') === filterDate);
-    })();
-    const filteredStok = (() => {
-        if (filterDate === 'all') return activeData.stok;
-        if (filterDate === '1bulan') return activeData.stok.filter(s => new Date(s.tanggal).toLocaleDateString('en-CA') >= getLast30Days());
-        return activeData.stok.filter(s => new Date(s.tanggal).toLocaleDateString('en-CA') === filterDate);
-    })();
+    const isInSelectedRange = (rawTanggal) => {
+        if (filterPreset === 'all' && !filterStartDate && !filterEndDate) return true;
+        const dateStr = new Date(rawTanggal).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        if (filterStartDate && dateStr < filterStartDate) return false;
+        if (filterEndDate && dateStr > filterEndDate) return false;
+        return true;
+    };
+
+    const filteredKeuangan = activeData.keuangan.filter((k) => isInSelectedRange(k.tanggal));
+    const filteredStok = activeData.stok.filter((s) => isInSelectedRange(s.tanggal));
 
     // Summary calculations
     const totalPengeluaran = filteredKeuangan.reduce((s, r) => s + Number(r.harga || 0), 0);
@@ -269,7 +288,7 @@ export default function KeuanganPage() {
                             <button
                                 key={key}
                                 className={`segmen-tab-btn ${activeSegmen === key ? 'active' : ''}`}
-                                onClick={() => { setActiveSegmen(key); setActiveInputTab('pengeluaran'); setFilterDate(getToday()); }}
+                                onClick={() => { setActiveSegmen(key); setActiveInputTab('pengeluaran'); }}
                                 style={activeSegmen === key ? {
                                     background: cfg.colorBg,
                                     borderColor: cfg.color,
@@ -292,6 +311,95 @@ export default function KeuanganPage() {
                         <i className={`fas ${seg.icon}`} style={{ color: seg.color }}></i>
                         <span style={{ color: seg.color, fontWeight: 700 }}>Mode: {seg.label}</span>
                         <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>— semua input dan riwayat di bawah adalah untuk bagian {seg.label}</span>
+                    </div>
+
+                    {/* ============ FILTER RENTANG TANGGAL (PRESET + CUSTOM DATE RANGE) ============ */}
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.85rem',
+                            padding: '0.9rem 1.1rem',
+                            marginBottom: '1.25rem',
+                            borderRadius: '14px',
+                            background: 'var(--bg-white)',
+                            border: '1px solid var(--border-color)',
+                        }}
+                    >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem' }}>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#94a3b8', marginRight: '0.25rem' }}>
+                                <i className="fas fa-calendar-alt" style={{ marginRight: '0.35rem', color: '#D4AF37' }}></i>
+                                Periode:
+                            </span>
+                            {[
+                                { id: 'today', label: 'Hari Ini' },
+                                { id: '1bulan', label: '1 Bulan' },
+                                { id: '3bulan', label: '3 Bulan' },
+                                { id: 'all', label: 'Semua' },
+                            ].map((p) => (
+                                <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => applyDatePreset(p.id)}
+                                    style={{
+                                        padding: '0.42rem 0.85rem',
+                                        borderRadius: '8px',
+                                        border: '1px solid',
+                                        borderColor: filterPreset === p.id ? seg.color : 'var(--border-color)',
+                                        background: filterPreset === p.id ? seg.colorBg : 'transparent',
+                                        color: filterPreset === p.id ? seg.color : 'var(--text-dark)',
+                                        fontSize: '0.8rem',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {p.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', fontWeight: 600, color: '#94a3b8' }}>
+                                <span>Mulai:</span>
+                                <input
+                                    type="date"
+                                    value={filterStartDate}
+                                    onChange={(e) => {
+                                        setFilterPreset('custom');
+                                        setFilterStartDate(e.target.value);
+                                    }}
+                                    style={{
+                                        padding: '0.4rem 0.6rem',
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--border-color)',
+                                        background: 'var(--bg-light)',
+                                        color: 'var(--text-dark)',
+                                        fontSize: '0.8rem',
+                                    }}
+                                />
+                            </label>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', fontWeight: 600, color: '#94a3b8' }}>
+                                <span>Akhir:</span>
+                                <input
+                                    type="date"
+                                    value={filterEndDate}
+                                    onChange={(e) => {
+                                        setFilterPreset('custom');
+                                        setFilterEndDate(e.target.value);
+                                    }}
+                                    style={{
+                                        padding: '0.4rem 0.6rem',
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--border-color)',
+                                        background: 'var(--bg-light)',
+                                        color: 'var(--text-dark)',
+                                        fontSize: '0.8rem',
+                                    }}
+                                />
+                            </label>
+                        </div>
                     </div>
 
                     {/* ============ SUMMARY CARDS ============ */}
@@ -457,18 +565,11 @@ export default function KeuanganPage() {
                             📋 Riwayat Data —&nbsp;
                             <span style={{ color: seg.color }}>{seg.label}</span>
                         </h2>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--bg-white)', padding: '0.5rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-                            <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#64748b' }}>Tampilkan:</label>
-                            <select
-                                value={filterDate}
-                                onChange={e => setFilterDate(e.target.value)}
-                                style={{ border: 'none', background: 'transparent', outline: 'none', fontWeight: 700, color: 'var(--text-dark)' }}
-                            >
-                                <option value={getToday()} style={{ color: '#0f172a', background: '#ffffff' }}>Hari Ini Saja</option>
-                                <option value="1bulan" style={{ color: '#0f172a', background: '#ffffff' }}>1 Bulan Terakhir</option>
-                                <option value="all" style={{ color: '#0f172a', background: '#ffffff' }}>Semua Waktu</option>
-                            </select>
-                        </div>
+                        <span style={{ fontSize: '0.82rem', color: '#94a3b8', fontWeight: 600 }}>
+                            {filterPreset === 'all' && !filterStartDate && !filterEndDate
+                                ? 'Menampilkan: Semua Waktu'
+                                : `Rentang: ${filterStartDate || 'Awal'} s/d ${filterEndDate || 'Sekarang'}`}
+                        </span>
                     </div>
 
                     {/* Tabel Keuangan */}

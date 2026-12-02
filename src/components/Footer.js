@@ -124,6 +124,10 @@ const Footer = () => {
                 <i className="fas fa-fish" />
                 <span>Informasi Stok &amp; Harga</span>
               </Link>
+              <Link href="/daftar-peserta" className="ed-footer-link">
+                <i className="fas fa-id-card" />
+                <span>Daftar Peserta Lelang</span>
+              </Link>
               <Link href="/game" className="ed-footer-link">
                 <i className="fas fa-gamepad" />
                 <span>Mini-Game Arena</span>
