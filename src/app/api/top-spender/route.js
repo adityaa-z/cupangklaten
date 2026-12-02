@@ -37,7 +37,7 @@ export async function GET(request) {
     sql += `
       GROUP BY p.id, p.name
       HAVING total_spent > 0
-      ORDER BY total_spent DESC, total_fish DESC, total_tx DESC
+      ORDER BY total_spent DESC, total_fish ASC, total_tx ASC, p.name ASC
       LIMIT 50
     `;
 
