@@ -1380,3 +1380,97 @@
     transition: none !important;
   }
 }
+
+/* ─── Member Registration Bar (Above Catalog) ───────────────────────────── */
+.ed-member-bar-section {
+  border-bottom: 1px solid var(--ed-rule);
+  background: var(--ed-bg-elevated);
+}
+
+.ed-member-bar-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 18px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+@media (min-width: 768px) {
+  .ed-member-bar-inner {
+    padding: 20px 28px;
+  }
+}
+
+.ed-member-bar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ed-member-bar-text {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ed-ink-2);
+  line-height: 1.45;
+}
+
+.ed-member-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ed-member-cta-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--ed-ink);
+  color: var(--ed-bg);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: opacity 0.16s ease, transform 0.14s ease;
+}
+
+.ed-member-cta-primary:hover {
+  opacity: 0.9;
+}
+
+.ed-member-cta-primary:active {
+  transform: scale(0.98);
+}
+
+.ed-member-cta-primary i {
+  font-size: 10.5px;
+  transition: transform 0.18s ease;
+}
+
+.ed-member-cta-primary:hover i {
+  transform: translateX(3px);
+}
+
+.ed-member-cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--ed-rule-strong);
+  background: transparent;
+  color: var(--ed-ink);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.ed-member-cta-ghost:hover {
+  background: var(--ed-surface);
+  border-color: var(--ed-ink-muted);
+}
