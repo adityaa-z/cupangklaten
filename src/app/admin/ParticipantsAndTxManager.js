@@ -16,10 +16,10 @@ function getMonthStart() {
 function ParticipantFormModal({ open, initial, onClose, onSaved }) {
   const [form, setForm] = useState({
     name: '',
-    social_username: '',
+    instagram: '',
+    tiktok: '',
     whatsapp: '',
     city: '',
-    interest_category: 'Keduanya',
     verification_status: 'verified',
   });
   const [saving, setSaving] = useState(false);
@@ -31,19 +31,19 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
     if (initial) {
       setForm({
         name: initial.name || '',
-        social_username: initial.social_username || '',
+        instagram: initial.instagram || '',
+        tiktok: initial.tiktok || '',
         whatsapp: initial.whatsapp || '',
         city: initial.city || '',
-        interest_category: initial.interest_category || 'Keduanya',
         verification_status: initial.verification_status || 'pending',
       });
     } else {
       setForm({
         name: '',
-        social_username: '',
+        instagram: '',
+        tiktok: '',
         whatsapp: '',
         city: '',
-        interest_category: 'Keduanya',
         verification_status: 'verified',
       });
     }
@@ -91,27 +91,15 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
           <form onSubmit={handleSubmit}>
             <div className="form-row">
               <div className="form-group">
-                <label>Nama Lengkap / Panggilan *</label>
+                <label>Nama / Username Peserta *</label>
                 <input
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Contoh: Aditya"
+                  placeholder="Contoh: aditya_klaten"
                   required
                 />
               </div>
-              <div className="form-group">
-                <label>Username TikTok / IG</label>
-                <input
-                  type="text"
-                  value={form.social_username}
-                  onChange={(e) => setForm({ ...form, social_username: e.target.value })}
-                  placeholder="Contoh: @adityaa.cb"
-                />
-              </div>
-            </div>
-
-            <div className="form-row">
               <div className="form-group">
                 <label>Nomor WhatsApp *</label>
                 <input
@@ -122,6 +110,30 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
                   required
                 />
               </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label>Username Instagram (IG)</label>
+                <input
+                  type="text"
+                  value={form.instagram}
+                  onChange={(e) => setForm({ ...form, instagram: e.target.value })}
+                  placeholder="Contoh: @adityaa.cb"
+                />
+              </div>
+              <div className="form-group">
+                <label>Username TikTok (TT)</label>
+                <input
+                  type="text"
+                  value={form.tiktok}
+                  onChange={(e) => setForm({ ...form, tiktok: e.target.value })}
+                  placeholder="Contoh: @adityaa.cb"
+                />
+              </div>
+            </div>
+
+            <div className="form-row">
               <div className="form-group">
                 <label>Alamat / Kota Domisili *</label>
                 <input
@@ -131,20 +143,6 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
                   placeholder="Contoh: Klaten"
                   required
                 />
-              </div>
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label>Kategori Minat *</label>
-                <select
-                  value={form.interest_category}
-                  onChange={(e) => setForm({ ...form, interest_category: e.target.value })}
-                >
-                  <option value="Lelang">Lelang</option>
-                  <option value="Pembelian Reguler">Pembelian Reguler</option>
-                  <option value="Keduanya">Keduanya</option>
-                </select>
               </div>
               <div className="form-group">
                 <label>Status Verifikasi</label>
@@ -511,6 +509,8 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
       if (!q) return true;
       return (
         (p.name || '').toLowerCase().includes(q) ||
+        (p.instagram || '').toLowerCase().includes(q) ||
+        (p.tiktok || '').toLowerCase().includes(q) ||
         (p.social_username || '').toLowerCase().includes(q) ||
         (p.whatsapp || '').toLowerCase().includes(q) ||
         (p.city || '').toLowerCase().includes(q)
@@ -612,10 +612,10 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
         <table>
           <thead>
             <tr>
-              <th>Nama &amp; Sosmed</th>
+              <th>Username</th>
+              <th>IG &amp; TikTok</th>
               <th>WhatsApp</th>
               <th>Domisili</th>
-              <th>Minat</th>
               <th>Verifikasi</th>
               <th>Total Belanja</th>
               <th>Aksi</th>
@@ -626,20 +626,47 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
               <tr>
                 <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--adm-ink-muted)' }}>
                   {searchQ.trim()
-                    ? `Nama/WA "${searchQ}" belum terdaftar. Klik "+ Daftar Peserta Baru" untuk mendaftarkannya.`
+                    ? `Username/WA "${searchQ}" belum terdaftar. Klik "+ Daftar Peserta Baru" untuk mendaftarkannya.`
                     : 'Belum ada data peserta pada filter ini.'}
                 </td>
               </tr>
             ) : (
               filtered.map((p) => {
                 const st = p.verification_status || 'pending';
+                const igHandle = (p.instagram || '').replace(/^@/, '');
+                const ttHandle = (p.tiktok || '').replace(/^@/, '');
                 return (
                   <tr key={p.id}>
-                    <td data-label="Nama">
+                    <td data-label="Username">
                       <div style={{ fontWeight: 700 }}>{p.name}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--adm-ink-muted)' }}>
-                        {p.social_username || '-'}
-                      </div>
+                    </td>
+                    <td data-label="IG & TikTok" style={{ fontSize: '12px' }}>
+                      {igHandle || ttHandle ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                          {igHandle && (
+                            <a
+                              href={`https://www.instagram.com/${igHandle}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: 'var(--adm-ink-2)', textDecoration: 'none' }}
+                            >
+                              <i className="fab fa-instagram" style={{ marginRight: '5px' }} />@{igHandle}
+                            </a>
+                          )}
+                          {ttHandle && (
+                            <a
+                              href={`https://www.tiktok.com/@${ttHandle}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: 'var(--adm-ink-2)', textDecoration: 'none' }}
+                            >
+                              <i className="fab fa-tiktok" style={{ marginRight: '5px' }} />@{ttHandle}
+                            </a>
+                          )}
+                        </div>
+                      ) : (
+                        <span style={{ color: 'var(--adm-ink-muted)' }}>{p.social_username || '-'}</span>
+                      )}
                     </td>
                     <td data-label="WhatsApp" style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '12px' }}>
                       <a
@@ -653,11 +680,6 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
                       </a>
                     </td>
                     <td data-label="Domisili">{p.city}</td>
-                    <td data-label="Minat">
-                      <span className="status-badge" style={{ background: 'var(--adm-surface-2)', color: 'var(--adm-ink-2)' }}>
-                        {p.interest_category}
-                      </span>
-                    </td>
                     <td data-label="Verifikasi">
                       {st === 'verified' ? (
                         <span className="status-badge status-tersedia">

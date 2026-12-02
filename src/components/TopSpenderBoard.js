@@ -159,7 +159,6 @@ export default function TopSpenderBoard({ compact = false, refreshTrigger = 0 })
                   <div className="ts-podium-total">{formatRp(row.total_spent)}</div>
                   <div className="ts-podium-meta">
                     {row.total_fish} ekor · {row.total_tx} transaksi
-                    {row.social_username ? ` · ${row.social_username}` : ''}
                   </div>
                 </div>
               ))}
@@ -191,9 +190,6 @@ export default function TopSpenderBoard({ compact = false, refreshTrigger = 0 })
                     </td>
                     <td data-label="Nama Pembeli">
                       <div style={{ fontWeight: 700 }}>{row.name}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--ed-ink-muted, #6e727c)' }}>
-                        {[row.social_username, row.city].filter(Boolean).join(' · ') || '-'}
-                      </div>
                     </td>
                     <td data-label="Total Ikan" style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 600 }}>
                       {row.total_fish} ekor

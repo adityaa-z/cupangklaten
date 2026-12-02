@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
 import { query, execute } from '@/lib/db';
-import { isValidSession } from '@/lib/auth';
-import { ensureParticipantTables, normalizeWhatsapp } from '@/lib/participantsDb';
+import { ensureParticipantTables, normalizeWhatsapp, verifyAdminSession } from '@/lib/participantsDb';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
   try {
-    if (!isValidSession(request)) {
+    if (!(await verifyAdminSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     await ensureParticipantTables();
@@ -31,12 +30,14 @@ export async function GET(request) {
       const waLike = normWa.length >= 4 ? `%${normWa}%` : like;
       sql += `
         WHERE LOWER(p.name) LIKE LOWER(?)
+           OR LOWER(COALESCE(p.instagram, '')) LIKE LOWER(?)
+           OR LOWER(COALESCE(p.tiktok, '')) LIKE LOWER(?)
            OR LOWER(COALESCE(p.social_username, '')) LIKE LOWER(?)
            OR p.whatsapp LIKE ?
            OR p.whatsapp_normalized LIKE ?
            OR LOWER(p.city) LIKE LOWER(?)
       `;
-      params.push(like, like, like, waLike, like);
+      params.push(like, like, like, like, like, waLike, like);
     }
 
     sql += ' GROUP BY p.id ORDER BY p.created_at DESC';
@@ -44,6 +45,8 @@ export async function GET(request) {
     const rows = await query(sql, params);
     const participants = rows.map((r) => ({
       ...r,
+      instagram: r.instagram || '',
+      tiktok: r.tiktok || '',
       verification_status: r.verification_status || 'pending',
       total_spent: Number(r.total_spent || 0),
       total_fish: Number(r.total_fish || 0),
@@ -59,7 +62,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    if (!isValidSession(request)) {
+    if (!(await verifyAdminSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     await ensureParticipantTables();
@@ -67,21 +70,18 @@ export async function POST(request) {
     const body = await request.json();
     const id = body.id ? Number(body.id) : null;
     const name = String(body.name || '').trim();
-    const social_username = String(body.social_username || '').trim();
+    const instagram = String(body.instagram || '').trim();
+    const tiktok = String(body.tiktok || '').trim();
     const whatsapp = String(body.whatsapp || '').trim();
     const city = String(body.city || '').trim();
-    const allowedInterest = ['Lelang', 'Pembelian Reguler', 'Keduanya'];
-    const interest_category = allowedInterest.includes(body.interest_category)
-      ? body.interest_category
-      : 'Keduanya';
     const allowedStatus = ['pending', 'verified', 'rejected'];
     const verification_status = allowedStatus.includes(body.verification_status)
       ? body.verification_status
-      : 'verified'; // Jika didaftarkan langsung oleh Admin, default langsung Terverifikasi
+      : 'verified';
 
     if (!name || !whatsapp || !city) {
       return NextResponse.json(
-        { error: 'Nama, Nomor WhatsApp, dan Kota Domisili wajib diisi.' },
+        { error: 'Nama/Username, Nomor WhatsApp, dan Kota Domisili wajib diisi.' },
         { status: 400 }
       );
     }
@@ -91,12 +91,16 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Nomor WhatsApp tidak valid.' }, { status: 400 });
     }
 
+    const socialSummary = [instagram ? `IG: ${instagram}` : '', tiktok ? `TT: ${tiktok}` : '']
+      .filter(Boolean)
+      .join(' · ');
+
     if (id) {
       await execute(
         `UPDATE participants
-         SET name = ?, social_username = ?, whatsapp = ?, whatsapp_normalized = ?, city = ?, interest_category = ?, verification_status = ?
+         SET name = ?, social_username = ?, instagram = ?, tiktok = ?, whatsapp = ?, whatsapp_normalized = ?, city = ?, verification_status = ?
          WHERE id = ?`,
-        [name, social_username || null, whatsapp, whatsapp_normalized, city, interest_category, verification_status, id]
+        [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city, verification_status, id]
       );
       return NextResponse.json({ success: true, id });
     }
@@ -113,9 +117,9 @@ export async function POST(request) {
     }
 
     const result = await execute(
-      `INSERT INTO participants (name, social_username, whatsapp, whatsapp_normalized, city, interest_category, verification_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [name, social_username || null, whatsapp, whatsapp_normalized, city, interest_category, verification_status]
+      `INSERT INTO participants (name, social_username, instagram, tiktok, whatsapp, whatsapp_normalized, city, verification_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city, verification_status]
     );
 
     return NextResponse.json({
@@ -123,11 +127,11 @@ export async function POST(request) {
       participant: {
         id: result.insertId,
         name,
-        social_username,
+        instagram,
+        tiktok,
         whatsapp,
         whatsapp_normalized,
         city,
-        interest_category,
         verification_status,
         total_spent: 0,
         total_fish: 0,
@@ -142,7 +146,7 @@ export async function POST(request) {
 
 export async function PATCH(request) {
   try {
-    if (!isValidSession(request)) {
+    if (!(await verifyAdminSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     await ensureParticipantTables();
@@ -169,7 +173,7 @@ export async function PATCH(request) {
 
 export async function DELETE(request) {
   try {
-    if (!isValidSession(request)) {
+    if (!(await verifyAdminSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     await ensureParticipantTables();

@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
 import { query, execute } from '@/lib/db';
-import { isValidSession } from '@/lib/auth';
-import { ensureParticipantTables } from '@/lib/participantsDb';
+import { ensureParticipantTables, verifyAdminSession } from '@/lib/participantsDb';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
   try {
-    if (!isValidSession(request)) {
+    if (!(await verifyAdminSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     await ensureParticipantTables();
@@ -51,7 +50,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    if (!isValidSession(request)) {
+    if (!(await verifyAdminSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     await ensureParticipantTables();
@@ -114,7 +113,7 @@ export async function POST(request) {
 
 export async function DELETE(request) {
   try {
-    if (!isValidSession(request)) {
+    if (!(await verifyAdminSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     await ensureParticipantTables();

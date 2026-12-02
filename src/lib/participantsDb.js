@@ -1,6 +1,17 @@
 import { query, execute } from '@/lib/db';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/lib/auth';
 
 let tablesEnsured = false;
+
+export async function verifyAdminSession() {
+  try {
+    const session = await getServerSession(authOptions);
+    return !!(session && session.user && session.user.email === 'zidanp13794@gmail.com');
+  } catch {
+    return false;
+  }
+}
 
 export function normalizeWhatsapp(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
@@ -8,12 +19,6 @@ export function normalizeWhatsapp(raw) {
   if (digits.startsWith('0')) return '62' + digits.slice(1);
   if (digits.startsWith('8')) return '62' + digits;
   return digits;
-}
-
-export function maskWhatsapp(raw) {
-  const clean = String(raw || '').replace(/\D/g, '');
-  if (clean.length <= 6) return clean;
-  return `${clean.slice(0, 4)}****${clean.slice(-3)}`;
 }
 
 export async function ensureParticipantTables() {
@@ -24,10 +29,12 @@ export async function ensureParticipantTables() {
       id INT AUTO_INCREMENT PRIMARY KEY,
       name VARCHAR(150) NOT NULL,
       social_username VARCHAR(120) DEFAULT NULL,
+      instagram VARCHAR(120) DEFAULT NULL,
+      tiktok VARCHAR(120) DEFAULT NULL,
       whatsapp VARCHAR(40) NOT NULL,
       whatsapp_normalized VARCHAR(40) NOT NULL,
       city VARCHAR(150) NOT NULL,
-      interest_category ENUM('Lelang', 'Pembelian Reguler', 'Keduanya') DEFAULT 'Keduanya',
+      interest_category VARCHAR(60) DEFAULT 'Keduanya',
       verification_status ENUM('pending', 'verified', 'rejected') DEFAULT 'pending',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -65,18 +72,23 @@ export async function ensureParticipantTables() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
-  // Auto-migrate kolom verification_status jika tabel participants sudah ada sebelumnya
-  try {
-    const cols = await query(
-      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'participants' AND COLUMN_NAME = 'verification_status'`
-    );
-    if (cols.length === 0) {
-      await execute(
-        `ALTER TABLE participants ADD COLUMN verification_status ENUM('pending', 'verified', 'rejected') DEFAULT 'pending' AFTER interest_category`
+  // Auto-migrate kolom tambahan secara aman jika tabel participants sudah ada sebelumnya
+  const addColIfMissing = async (colName, colDef) => {
+    try {
+      const cols = await query(
+        `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'participants' AND COLUMN_NAME = ?`,
+        [colName]
       );
-    }
-  } catch (_) {}
+      if (cols.length === 0) {
+        await execute(`ALTER TABLE participants ADD COLUMN ${colName} ${colDef}`);
+      }
+    } catch (_) {}
+  };
+
+  await addColIfMissing('verification_status', "ENUM('pending', 'verified', 'rejected') DEFAULT 'pending'");
+  await addColIfMissing('instagram', 'VARCHAR(120) DEFAULT NULL');
+  await addColIfMissing('tiktok', 'VARCHAR(120) DEFAULT NULL');
 
   tablesEnsured = true;
 }

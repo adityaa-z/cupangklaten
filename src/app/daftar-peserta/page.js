@@ -7,28 +7,32 @@ import Footer from '@/components/Footer';
 import '@/app/homepage.css';
 import './daftar-peserta.css';
 
-const INTEREST_OPTIONS = [
-  { value: 'Lelang', icon: 'fa-gavel', label: 'Lelang' },
-  { value: 'Pembelian Reguler', icon: 'fa-fish', label: 'Pembelian Reguler' },
-  { value: 'Keduanya', icon: 'fa-layer-group', label: 'Keduanya' },
-];
+function renderVerificationLabel(status) {
+  if (status === 'verified') {
+    return { text: 'Terverifikasi Admin', color: 'var(--ed-ok, #34d399)', icon: 'fa-check-circle' };
+  }
+  if (status === 'rejected') {
+    return { text: 'Ditolak (Hubungi Admin)', color: '#ef4444', icon: 'fa-times-circle' };
+  }
+  return { text: 'Menunggu Verifikasi Admin', color: '#fbbf24', icon: 'fa-clock' };
+}
 
 export default function DaftarPesertaPage() {
   // Cek Status Pendaftaran
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
-  const [searchResult, setSearchResult] = useState(null); // { found, matches, query }
+  const [searchResult, setSearchResult] = useState(null);
 
-  // Form Pendaftaran
+  // Form Pendaftaran (tanpa Kategori Minat; IG & TikTok terpisah)
   const [form, setForm] = useState({
     name: '',
-    social_username: '',
     whatsapp: '',
+    instagram: '',
+    tiktok: '',
     city: '',
-    interest_category: 'Keduanya',
   });
   const [submitting, setSubmitting] = useState(false);
-  const [submitState, setSubmitState] = useState(null); // { type: 'success' | 'error' | 'duplicate', message, participant }
+  const [submitState, setSubmitState] = useState(null);
 
   const formRef = useRef(null);
 
@@ -54,12 +58,11 @@ export default function DaftarPesertaPage() {
 
   const scrollToFormWithPrefill = () => {
     const q = (searchResult?.query || searchQuery || '').trim();
-    const isPhone = /^[\d+\-\s]{7,}$/.test(q);
+    const isPhone = /^[\d+\-\s]{8,}$/.test(q);
     setForm((prev) => ({
       ...prev,
       whatsapp: isPhone ? q : prev.whatsapp,
-      name: !isPhone && !q.startsWith('@') ? q : prev.name,
-      social_username: q.startsWith('@') ? q : prev.social_username,
+      name: !isPhone ? q : prev.name,
     }));
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -89,17 +92,17 @@ export default function DaftarPesertaPage() {
       }
       setSubmitState({
         type: 'success',
-        message: 'Pendaftaran berhasil disimpan! Data kamu kini tercatat di sistem cans.betta x cupangklaten.',
+        message: 'Pendaftaran berhasil dikirim! Menunggu verifikasi Admin.',
         participant: data.participant,
       });
       setForm({
         name: '',
-        social_username: '',
         whatsapp: '',
+        instagram: '',
+        tiktok: '',
         city: '',
-        interest_category: 'Keduanya',
       });
-    } catch (err) {
+    } catch {
       setSubmitState({ type: 'error', message: 'Terjadi gangguan jaringan. Coba lagi.' });
     } finally {
       setSubmitting(false);
@@ -118,12 +121,12 @@ export default function DaftarPesertaPage() {
           </div>
           <h1 className="dp-title">Pendaftaran Peserta &amp; Cek Status</h1>
           <p className="dp-subtitle">
-            Cukup daftar sekali agar transaksi lelang maupun pembelian ikan cupang lebih cepat tanpa perlu
-            mengulang data. Cek terlebih dahulu apakah nama atau nomor WhatsApp kamu sudah terdaftar.
+            Cukup daftar sekali agar transaksi lebih cepat. Cek terlebih dahulu apakah username atau nomor
+            WhatsApp kamu sudah terdaftar.
           </p>
         </section>
 
-        {/* ─── BAGIAN 1: CEK STATUS PENDAFTARAN ─────────────────────────── */}
+        {/* ─── BAGIAN 1: CEK STATUS PENDAFTARAN (PRIVAT: HANYA USERNAME & STATUS) ── */}
         <section className="dp-card" aria-label="Cek Status Pendaftaran">
           <div className="dp-card-head">
             <div>
@@ -132,7 +135,7 @@ export default function DaftarPesertaPage() {
                 <span>Cek Status Pendaftaran</span>
               </h2>
               <p className="dp-card-desc">
-                Masukkan Nama Lengkap/Panggilan, Username TikTok/IG, atau Nomor WhatsApp.
+                Masukkan Nama / Username peserta atau Nomor WhatsApp Anda.
               </p>
             </div>
             <Link href="/top-spender" className="dp-btn dp-btn-outline" style={{ padding: '8px 13px', fontSize: '12px' }}>
@@ -145,7 +148,7 @@ export default function DaftarPesertaPage() {
             <input
               type="text"
               className="dp-input dp-search-input"
-              placeholder="Contoh: Aditya, @adityaa.cb, atau 0899..."
+              placeholder="Ketik Nama / Username atau No. WA..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               required
@@ -163,47 +166,31 @@ export default function DaftarPesertaPage() {
                 <>
                   <span className="dp-status-badge ok">
                     <i className="fas fa-check-circle" />
-                    <span>Sudah Terdaftar ({searchResult.matches.length} data cocok)</span>
+                    <span>Sudah Terdaftar</span>
                   </span>
-                  <p style={{ margin: '0 0 8px', fontSize: '12.5px', color: 'var(--ed-ink-2)' }}>
-                    Data ditemukan di database. Kamu tidak perlu mendaftar ulang.
-                  </p>
                   <div className="dp-match-list">
-                    {searchResult.matches.map((m) => (
-                      <div key={m.id} className="dp-match-item">
-                        <div className="dp-match-field">
-                          <span>Nama</span>
-                          <strong>{m.name}</strong>
+                    {searchResult.matches.map((m) => {
+                      const v = renderVerificationLabel(m.verification_status);
+                      return (
+                        <div
+                          key={m.id}
+                          className="dp-match-item"
+                          style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}
+                        >
+                          <div className="dp-match-field">
+                            <span>Nama / Username</span>
+                            <strong>{m.name}</strong>
+                          </div>
+                          <div className="dp-match-field">
+                            <span>Status</span>
+                            <strong style={{ color: v.color, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                              <i className={`fas ${v.icon}`} />
+                              <span>{v.text}</span>
+                            </strong>
+                          </div>
                         </div>
-                        <div className="dp-match-field">
-                          <span>TikTok / IG</span>
-                          <strong>{m.social_username || '-'}</strong>
-                        </div>
-                        <div className="dp-match-field">
-                          <span>Domisili</span>
-                          <strong>{m.city}</strong>
-                        </div>
-                        <div className="dp-match-field">
-                          <span>Status Verifikasi</span>
-                          <strong
-                            style={{
-                              color:
-                                m.verification_status === 'verified'
-                                  ? 'var(--ed-ok, #34d399)'
-                                  : m.verification_status === 'rejected'
-                                    ? '#ef4444'
-                                    : '#fbbf24',
-                            }}
-                          >
-                            {m.verification_status === 'verified'
-                              ? 'Terverifikasi Admin'
-                              : m.verification_status === 'rejected'
-                                ? 'Ditolak (Hubungi Admin)'
-                                : 'Menunggu Verifikasi'}
-                          </strong>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </>
               ) : (
@@ -213,7 +200,7 @@ export default function DaftarPesertaPage() {
                     <span>Belum Terdaftar</span>
                   </span>
                   <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--ed-ink-2)' }}>
-                    Pencarian untuk <strong style={{ color: 'var(--ed-ink)' }}>&ldquo;{searchResult.query}&rdquo;</strong> belum ditemukan di database peserta.
+                    Data untuk <strong style={{ color: 'var(--ed-ink)' }}>&ldquo;{searchResult.query}&rdquo;</strong> belum ditemukan.
                   </p>
                   <button
                     type="button"
@@ -227,6 +214,11 @@ export default function DaftarPesertaPage() {
               )}
             </div>
           )}
+
+          <p style={{ margin: '12px 0 0', fontSize: '11.5px', color: 'var(--ed-ink-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <i className="fas fa-lock" />
+            <span>Demi privasi, halaman publik hanya menampilkan Username &amp; Status. Data WA, IG, TikTok, dan domisili hanya bisa dilihat oleh Admin.</span>
+          </p>
         </section>
 
         {/* ─── BAGIAN 2: FORM PENDAFTARAN PESERTA ───────────────────────── */}
@@ -238,7 +230,7 @@ export default function DaftarPesertaPage() {
                 <span>Form Pendaftaran Baru</span>
               </h2>
               <p className="dp-card-desc">
-                Lengkapi data di bawah ini untuk bergabung sebagai peserta lelang atau pembeli reguler.
+                Buat username peserta Anda beserta kontak IG, TikTok, dan WhatsApp (privat untuk Admin).
               </p>
             </div>
           </div>
@@ -259,37 +251,32 @@ export default function DaftarPesertaPage() {
                 </span>
               </span>
               <p style={{ margin: 0, fontSize: '13px', color: 'var(--ed-ink-2)' }}>{submitState.message}</p>
-              {submitState.participant && (
-                <div className="dp-match-item" style={{ marginTop: '10px' }}>
-                  <div className="dp-match-field">
-                    <span>Nama</span>
-                    <strong>{submitState.participant.name}</strong>
+              {submitState.participant && (() => {
+                const v = renderVerificationLabel(submitState.participant.verification_status);
+                return (
+                  <div className="dp-match-item" style={{ marginTop: '10px', gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                    <div className="dp-match-field">
+                      <span>Nama / Username</span>
+                      <strong>{submitState.participant.name}</strong>
+                    </div>
+                    <div className="dp-match-field">
+                      <span>Status</span>
+                      <strong style={{ color: v.color }}>{v.text}</strong>
+                    </div>
                   </div>
-                  <div className="dp-match-field">
-                    <span>TikTok / IG</span>
-                    <strong>{submitState.participant.social_username || '-'}</strong>
-                  </div>
-                  <div className="dp-match-field">
-                    <span>Domisili</span>
-                    <strong>{submitState.participant.city}</strong>
-                  </div>
-                  <div className="dp-match-field">
-                    <span>Kategori Minat</span>
-                    <strong>{submitState.participant.interest_category}</strong>
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           )}
 
           <form onSubmit={handleRegister} className="dp-form-grid">
             <div>
-              <label className="dp-label" htmlFor="dp-name">Nama Lengkap / Panggilan *</label>
+              <label className="dp-label" htmlFor="dp-name">Nama / Username Peserta *</label>
               <input
                 id="dp-name"
                 type="text"
                 className="dp-input"
-                placeholder="Contoh: Aditya Pratama"
+                placeholder="Contoh: aditya_klaten"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 required
@@ -297,19 +284,7 @@ export default function DaftarPesertaPage() {
             </div>
 
             <div>
-              <label className="dp-label" htmlFor="dp-social">Username TikTok / Instagram (Opsional)</label>
-              <input
-                id="dp-social"
-                type="text"
-                className="dp-input"
-                placeholder="Contoh: @adityaa.cb"
-                value={form.social_username}
-                onChange={(e) => setForm({ ...form, social_username: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label className="dp-label" htmlFor="dp-wa">Nomor WhatsApp *</label>
+              <label className="dp-label" htmlFor="dp-wa">Nomor WhatsApp * (Privat)</label>
               <input
                 id="dp-wa"
                 type="tel"
@@ -322,7 +297,31 @@ export default function DaftarPesertaPage() {
             </div>
 
             <div>
-              <label className="dp-label" htmlFor="dp-city">Alamat / Kota Domisili *</label>
+              <label className="dp-label" htmlFor="dp-ig">Username Instagram (Opsional · Privat)</label>
+              <input
+                id="dp-ig"
+                type="text"
+                className="dp-input"
+                placeholder="Contoh: @adityaa.cb"
+                value={form.instagram}
+                onChange={(e) => setForm({ ...form, instagram: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label className="dp-label" htmlFor="dp-tt">Username TikTok (Opsional · Privat)</label>
+              <input
+                id="dp-tt"
+                type="text"
+                className="dp-input"
+                placeholder="Contoh: @adityaa.cb"
+                value={form.tiktok}
+                onChange={(e) => setForm({ ...form, tiktok: e.target.value })}
+              />
+            </div>
+
+            <div className="dp-field-full">
+              <label className="dp-label" htmlFor="dp-city">Alamat / Kota Domisili * (Privat)</label>
               <input
                 id="dp-city"
                 type="text"
@@ -332,23 +331,6 @@ export default function DaftarPesertaPage() {
                 onChange={(e) => setForm({ ...form, city: e.target.value })}
                 required
               />
-            </div>
-
-            <div className="dp-field-full">
-              <span className="dp-label">Kategori Minat *</span>
-              <div className="dp-interest-grid">
-                {INTEREST_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`dp-interest-btn ${form.interest_category === opt.value ? 'active' : ''}`}
-                    onClick={() => setForm({ ...form, interest_category: opt.value })}
-                  >
-                    <i className={`fas ${opt.icon}`} />
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
-              </div>
             </div>
 
             <div className="dp-field-full" style={{ marginTop: '4px' }}>
