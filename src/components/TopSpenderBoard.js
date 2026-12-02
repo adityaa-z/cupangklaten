@@ -165,22 +165,22 @@ export default function TopSpenderBoard({ compact = false, refreshTrigger = 0 })
             </div>
           )}
 
-          {/* Tabel Peringkat Lengkap */}
-          <div className="table-container" style={{ background: 'var(--ed-surface, #12151b)', border: '1px solid var(--ed-rule, rgba(243,241,236,0.1))', borderRadius: '12px', overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          {/* Tabel Peringkat Lengkap (Desktop Table + Mobile Clean List) */}
+          <div className="ts-table-card">
+            <table className="ts-table">
               <thead>
                 <tr>
-                  <th style={{ width: '88px' }}>Peringkat</th>
+                  <th style={{ width: '92px' }}>Peringkat</th>
                   <th>Nama Pembeli</th>
-                  <th>Total Ikan</th>
-                  <th>Transaksi</th>
-                  <th>Total Belanja</th>
+                  <th className="ts-col-desktop ts-num">Total Ikan</th>
+                  <th className="ts-col-desktop ts-num">Transaksi</th>
+                  <th className="ts-num">Total Belanja</th>
                 </tr>
               </thead>
               <tbody>
                 {leaderboard.map((row) => (
                   <tr key={row.participant_id}>
-                    <td data-label="Peringkat">
+                    <td>
                       <span className={`ts-rank-badge ${row.rank <= 3 ? `r${row.rank}` : ''}`}>
                         {row.rank === 1 && <i className="fas fa-crown" style={{ fontSize: '10px' }} />}
                         {row.rank === 2 && <i className="fas fa-medal" style={{ fontSize: '10px' }} />}
@@ -188,31 +188,28 @@ export default function TopSpenderBoard({ compact = false, refreshTrigger = 0 })
                         <span>#{row.rank}</span>
                       </span>
                     </td>
-                    <td data-label="Nama Pembeli">
-                      <div style={{ fontWeight: 700 }}>{row.name}</div>
+                    <td>
+                      <div className="ts-buyer-name">{row.name}</div>
+                      <div className="ts-mobile-sub">
+                        {row.total_fish} ekor · {row.total_tx}x transaksi
+                      </div>
                     </td>
-                    <td data-label="Total Ikan" style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 600 }}>
-                      {row.total_fish} ekor
-                    </td>
-                    <td data-label="Transaksi" style={{ fontFamily: 'var(--font-mono), monospace' }}>
-                      {row.total_tx}x
-                    </td>
-                    <td data-label="Total Belanja" style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700, color: 'var(--ed-ok, #34d399)' }}>
-                      {formatRp(row.total_spent)}
-                    </td>
+                    <td className="ts-col-desktop ts-num ts-mono">{row.total_fish} ekor</td>
+                    <td className="ts-col-desktop ts-num ts-mono">{row.total_tx}x</td>
+                    <td className="ts-num ts-mono ts-amount">{formatRp(row.total_spent)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2} style={{ fontWeight: 700, fontFamily: 'var(--font-mono), monospace', fontSize: '11px', color: 'var(--ed-ink-muted)' }}>
-                    TOTAL PERIODE ({leaderboard.length} PEMBELI)
+                  <td colSpan={2} className="ts-foot-label">
+                    TOTAL PERIODE ({leaderboard.length} PEMBELI · {grandTotalFish} EKOR)
                   </td>
-                  <td style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700 }}>
+                  <td className="ts-col-desktop ts-num ts-mono" style={{ fontWeight: 700 }}>
                     {grandTotalFish} ekor
                   </td>
-                  <td></td>
-                  <td style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 800, color: 'var(--ed-ok, #34d399)' }}>
+                  <td className="ts-col-desktop"></td>
+                  <td className="ts-num ts-mono ts-amount" style={{ fontWeight: 800 }}>
                     {formatRp(grandTotalSpent)}
                   </td>
                 </tr>

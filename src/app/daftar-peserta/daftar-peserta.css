@@ -492,3 +492,103 @@
 [data-theme='light'] .ts-rank-badge.r1 { color: #b45309; }
 [data-theme='light'] .ts-rank-badge.r2 { color: #475569; }
 [data-theme='light'] .ts-rank-badge.r3 { color: #9a3412; }
+
+/* Top Spender Responsive Table */
+.ts-table-card {
+  background: var(--ed-surface, #12151b);
+  border: 1px solid var(--ed-rule, rgba(243, 241, 236, 0.1));
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.ts-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ts-table th {
+  padding: 12px 16px;
+  text-align: left;
+  background: var(--ed-bg-elevated, #0f1116);
+  border-bottom: 1px solid var(--ed-rule, rgba(243, 241, 236, 0.1));
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ed-ink-muted, #6e727c);
+  white-space: nowrap;
+}
+
+.ts-table td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--ed-rule, rgba(243, 241, 236, 0.08));
+  color: var(--ed-ink, #f3f1ec);
+  font-size: 13.5px;
+  vertical-align: middle;
+}
+
+.ts-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ts-table tfoot td {
+  padding: 12px 16px;
+  background: var(--ed-bg-elevated, #0f1116);
+  border-top: 1px solid var(--ed-rule, rgba(243, 241, 236, 0.1));
+  border-bottom: none;
+}
+
+.ts-num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.ts-mono {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-amount {
+  font-weight: 700;
+  color: var(--ed-ok, #34d399) !important;
+}
+
+[data-theme='light'] .ts-amount {
+  color: #15803d !important;
+}
+
+.ts-buyer-name {
+  font-weight: 700;
+  color: var(--ed-ink, #f3f1ec);
+}
+
+.ts-mobile-sub {
+  display: none;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: var(--ed-ink-muted, #6e727c);
+  margin-top: 2px;
+}
+
+.ts-foot-label {
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px !important;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ed-ink-muted, #6e727c) !important;
+}
+
+@media (max-width: 640px) {
+  .ts-col-desktop {
+    display: none;
+  }
+  .ts-mobile-sub {
+    display: block;
+  }
+  .ts-table th,
+  .ts-table td,
+  .ts-table tfoot td {
+    padding: 11px 12px;
+  }
+}
