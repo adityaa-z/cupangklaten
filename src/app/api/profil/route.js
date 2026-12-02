@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { ensureParticipantTables } from '@/lib/participantsDb';
 
 export async function GET(request) {
     try {
@@ -32,7 +33,26 @@ export async function GET(request) {
             ORDER BY a.end_time DESC
         `, [userId]);
 
-        return NextResponse.json({ user, wonAuctions });
+        // Ambil data Anggota Member & Saldo Deposit yang terhubung ke akun Google ini
+        let memberProfile = null;
+        try {
+            await ensureParticipantTables();
+            const pRows = await query(
+                `SELECT id, name, verification_status, deposit_balance
+                 FROM participants
+                 WHERE (user_id IS NOT NULL AND user_id = ?) OR (user_email IS NOT NULL AND LOWER(user_email) = LOWER(?))
+                 ORDER BY id DESC LIMIT 1`,
+                [Number(userId) || -1, user.email || '']
+            );
+            if (pRows.length > 0) {
+                memberProfile = {
+                    ...pRows[0],
+                    deposit_balance: Number(pRows[0].deposit_balance || 0),
+                };
+            }
+        } catch (_) {}
+
+        return NextResponse.json({ user, wonAuctions, memberProfile });
     } catch (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }

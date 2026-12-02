@@ -48,6 +48,7 @@ export async function GET(request) {
       instagram: r.instagram || '',
       tiktok: r.tiktok || '',
       verification_status: r.verification_status || 'pending',
+      deposit_balance: Number(r.deposit_balance || 0),
       total_spent: Number(r.total_spent || 0),
       total_fish: Number(r.total_fish || 0),
       total_tx: Number(r.total_tx || 0),

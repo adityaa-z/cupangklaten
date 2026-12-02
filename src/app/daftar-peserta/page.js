@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
+import { useSession, signIn } from 'next-auth/react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import '@/app/homepage.css';
 import './daftar-peserta.css';
+
+const formatRp = (n) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
 
 function renderVerificationLabel(status) {
   if (status === 'verified') {
@@ -18,12 +21,23 @@ function renderVerificationLabel(status) {
 }
 
 export default function DaftarPesertaPage() {
-  // Cek Status Pendaftaran
+  const { data: session, status: authStatus } = useSession();
+
+  // Data member pribadi (khusus jika user login Google/Email)
+  const [myMember, setMyMember] = useState(null);
+  const [myDepositHistory, setMyDepositHistory] = useState([]);
+  const [loadingMe, setLoadingMe] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+
+  // Modal zoom QRIS
+  const [zoomQris, setZoomQris] = useState(false);
+
+  // Cek Status Pendaftaran Publik
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState(null);
 
-  // Form Pendaftaran (tanpa Kategori Minat; IG & TikTok terpisah)
+  // Form Pendaftaran
   const [form, setForm] = useState({
     name: '',
     whatsapp: '',
@@ -35,6 +49,31 @@ export default function DaftarPesertaPage() {
   const [submitState, setSubmitState] = useState(null);
 
   const formRef = useRef(null);
+  const qrisRef = useRef(null);
+
+  const fetchMyMember = useCallback(async () => {
+    if (authStatus !== 'authenticated') return;
+    setLoadingMe(true);
+    try {
+      const res = await fetch('/api/participants/me');
+      if (res.ok) {
+        const data = await res.json();
+        setMyMember(data.participant || null);
+        setMyDepositHistory(data.deposit_history || []);
+        if (!data.participant && data.user?.name) {
+          setForm((prev) => ({ ...prev, name: prev.name || data.user.name }));
+        }
+      }
+    } catch (err) {
+      console.error('Fetch my member error:', err);
+    } finally {
+      setLoadingMe(false);
+    }
+  }, [authStatus]);
+
+  useEffect(() => {
+    fetchMyMember();
+  }, [fetchMyMember]);
 
   const handleCheckStatus = async (e) => {
     e.preventDefault();
@@ -92,22 +131,27 @@ export default function DaftarPesertaPage() {
       }
       setSubmitState({
         type: 'success',
-        message: 'Pendaftaran berhasil dikirim! Menunggu verifikasi Admin.',
+        message: data.linkedExisting
+          ? 'Akun Google kamu berhasil dihubungkan ke data Anggota Member yang sudah terdaftar!'
+          : 'Pendaftaran berhasil! Silakan lakukan deposit minimal Rp 10.000 via QRIS di bawah lalu kirim bukti TF ke WhatsApp Admin untuk verifikasi.',
         participant: data.participant,
       });
-      setForm({
-        name: '',
-        whatsapp: '',
-        instagram: '',
-        tiktok: '',
-        city: '',
-      });
+      setForm({ name: '', whatsapp: '', instagram: '', tiktok: '', city: '' });
+      if (authStatus === 'authenticated') {
+        fetchMyMember();
+      }
     } catch {
       setSubmitState({ type: 'error', message: 'Terjadi gangguan jaringan. Coba lagi.' });
     } finally {
       setSubmitting(false);
     }
   };
+
+  const activeUsernameForWa =
+    myMember?.name || submitState?.participant?.name || form.name || '[Username Saya]';
+  const waDepositUrl = `https://wa.me/628992020444?text=${encodeURIComponent(
+    `Halo Admin cans.betta x cupangklaten, saya ingin mengirim bukti transfer Deposit Anggota Member (min. Rp 10.000).\n\nUsername: ${activeUsernameForWa}\nNominal Deposit: Rp `
+  )}`;
 
   return (
     <div className="dp-page">
@@ -119,23 +163,180 @@ export default function DaftarPesertaPage() {
             <i className="fas fa-id-card" />
             <span>CANS.BETTA X CUPANGKLATEN · ANGGOTA MEMBER</span>
           </div>
-          <h1 className="dp-title">Anggota Member &amp; Cek Status</h1>
+          <h1 className="dp-title">Anggota Member &amp; Deposit</h1>
           <p className="dp-subtitle">
-            Cukup daftar sekali agar transaksi lebih cepat. Cek terlebih dahulu apakah username atau nomor
-            WhatsApp kamu sudah terdaftar sebagai anggota member.
+            Daftar sekali untuk ikut lelang dan belanja lebih cepat. Login dengan Google agar Anda dapat
+            melihat status verifikasi dan saldo deposit Anda sendiri secara pribadi.
           </p>
         </section>
 
-        {/* ─── BAGIAN 1: CEK STATUS PENDAFTARAN (PRIVAT: HANYA USERNAME & STATUS) ── */}
+        {/* ─── KARTU MEMBER PRIBADI (TERHUBUNG KE LOGIN GOOGLE) ─────────── */}
+        <section className="dp-card" aria-label="Status & Saldo Member Pribadi">
+          {authStatus === 'authenticated' ? (
+            loadingMe ? (
+              <div style={{ textAlign: 'center', padding: '16px', color: 'var(--ed-ink-muted)', fontSize: '13px' }}>
+                <i className="fas fa-spinner fa-spin" style={{ marginRight: '8px' }} />
+                Memuat data keanggotaan akun Google Anda...
+              </div>
+            ) : myMember ? (
+              <>
+                <div className="dp-card-head">
+                  <div>
+                    <h2 className="dp-card-title">
+                      <i className="fas fa-wallet" style={{ fontSize: '1rem', color: 'var(--ed-ok, #34d399)' }} />
+                      <span>Kartu Member &amp; Saldo Saya</span>
+                    </h2>
+                    <p className="dp-card-desc">
+                      Terhubung dengan akun Google: <strong>{session.user.email}</strong> (Hanya Anda &amp; Admin yang bisa melihat saldo ini).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="dp-btn dp-btn-primary"
+                    style={{ padding: '8px 14px', fontSize: '12px' }}
+                    onClick={() => qrisRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                  >
+                    <i className="fas fa-qrcode" />
+                    <span>Top-Up Deposit</span>
+                  </button>
+                </div>
+
+                {(() => {
+                  const v = renderVerificationLabel(myMember.verification_status);
+                  return (
+                    <div className="dp-match-item" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
+                      <div className="dp-match-field">
+                        <span>Username Member</span>
+                        <strong>{myMember.name}</strong>
+                      </div>
+                      <div className="dp-match-field">
+                        <span>Status Verifikasi</span>
+                        <strong style={{ color: v.color, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <i className={`fas ${v.icon}`} />
+                          <span>{v.text}</span>
+                        </strong>
+                      </div>
+                      <div className="dp-match-field">
+                        <span>Saldo Deposit Saya</span>
+                        <strong style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '1.05rem', color: myMember.deposit_balance >= 10000 ? 'var(--ed-ok, #34d399)' : '#fbbf24' }}>
+                          {formatRp(myMember.deposit_balance)}
+                        </strong>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--ed-ink-muted)' }}>
+                    {myMember.deposit_balance >= 10000
+                      ? 'Saldo deposit aktif — siap ikut lelang dan bisa dipakai memotong total belanja.'
+                      : 'Minimal deposit Rp 10.000 untuk mengaktifkan status siap lelang.'}
+                  </span>
+                  {myDepositHistory.length > 0 && (
+                    <button
+                      type="button"
+                      className="dp-btn dp-btn-outline"
+                      style={{ padding: '6px 12px', fontSize: '11.5px' }}
+                      onClick={() => setShowHistory((s) => !s)}
+                    >
+                      <i className="fas fa-history" />
+                      <span>{showHistory ? 'Tutup Riwayat' : `Riwayat Mutasi (${myDepositHistory.length})`}</span>
+                    </button>
+                  )}
+                </div>
+
+                {showHistory && myDepositHistory.length > 0 && (
+                  <div style={{ marginTop: '12px', borderTop: '1px solid var(--ed-rule)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {myDepositHistory.map((h) => {
+                      const isTopup = h.type === 'topup';
+                      return (
+                        <div
+                          key={h.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '10px',
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            background: 'var(--ed-bg-elevated)',
+                            border: '1px solid var(--ed-rule)',
+                            fontSize: '12px',
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 600, color: 'var(--ed-ink)' }}>{h.notes || (isTopup ? 'Tambah Deposit' : 'Potong Deposit')}</div>
+                            <div style={{ fontSize: '10.5px', color: 'var(--ed-ink-muted)' }}>
+                              {new Date(h.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                          </div>
+                          <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono), monospace' }}>
+                            <div style={{ fontWeight: 700, color: isTopup ? 'var(--ed-ok, #34d399)' : '#ef4444' }}>
+                              {isTopup ? '+' : '-'}{formatRp(h.amount)}
+                            </div>
+                            <div style={{ fontSize: '10.5px', color: 'var(--ed-ink-muted)' }}>
+                              Saldo: {formatRp(h.balance_after)}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--ed-ink)' }}>
+                    <i className="fab fa-google" style={{ marginRight: '7px', color: '#38bdf8' }} />
+                    Login sebagai {session.user.email}
+                  </div>
+                  <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--ed-ink-2)' }}>
+                    Akun Google kamu belum terhubung ke data Anggota Member. Isi form di bawah (pakai nomor WA yang sama jika sudah pernah didaftarkan Admin) agar saldo deposit tampil otomatis di sini.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="dp-btn dp-btn-primary"
+                  style={{ padding: '8px 14px', fontSize: '12px' }}
+                  onClick={() => formRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                >
+                  Lengkapi Data Member ↓
+                </button>
+              </div>
+            )
+          ) : (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--ed-ink)' }}>
+                  Ingin lihat nominal Saldo Deposit &amp; riwayat mutasi Anda?
+                </div>
+                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--ed-ink-2)' }}>
+                  Login dengan akun Google (tergabung otomatis dengan akun Member) agar hanya Anda yang bisa melihat saldo pribadi Anda.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="dp-btn dp-btn-primary"
+                onClick={() => signIn('google', { callbackUrl: '/daftar-peserta' })}
+              >
+                <i className="fab fa-google" />
+                <span>Login Google</span>
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* ─── BAGIAN 1: CEK STATUS PENDAFTARAN PUBLIK ──────────────────── */}
         <section className="dp-card" aria-label="Cek Status Pendaftaran">
           <div className="dp-card-head">
             <div>
               <h2 className="dp-card-title">
                 <i className="fas fa-search" style={{ fontSize: '1rem' }} />
-                <span>Cek Status Pendaftaran</span>
+                <span>Cek Status Member</span>
               </h2>
               <p className="dp-card-desc">
-                Masukkan Nama / Username peserta atau Nomor WhatsApp Anda.
+                Masukkan Nama / Username member atau Nomor WhatsApp Anda.
               </p>
             </div>
             <Link href="/top-spender" className="dp-btn dp-btn-outline" style={{ padding: '8px 13px', fontSize: '12px' }}>
@@ -175,17 +376,23 @@ export default function DaftarPesertaPage() {
                         <div
                           key={m.id}
                           className="dp-match-item"
-                          style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}
+                          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}
                         >
                           <div className="dp-match-field">
-                            <span>Nama / Username</span>
+                            <span>Username</span>
                             <strong>{m.name}</strong>
                           </div>
                           <div className="dp-match-field">
-                            <span>Status</span>
-                            <strong style={{ color: v.color, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <span>Status Verifikasi</span>
+                            <strong style={{ color: v.color, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                               <i className={`fas ${v.icon}`} />
                               <span>{v.text}</span>
+                            </strong>
+                          </div>
+                          <div className="dp-match-field">
+                            <span>Status Deposit</span>
+                            <strong style={{ color: m.has_deposit ? 'var(--ed-ok, #34d399)' : '#fbbf24' }}>
+                              {m.has_deposit ? 'Deposit Aktif' : 'Belum Deposit'}
                             </strong>
                           </div>
                         </div>
@@ -217,136 +424,208 @@ export default function DaftarPesertaPage() {
 
           <p style={{ margin: '12px 0 0', fontSize: '11.5px', color: 'var(--ed-ink-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <i className="fas fa-lock" />
-            <span>Demi privasi, halaman publik hanya menampilkan Username &amp; Status. Data WA, IG, TikTok, dan domisili hanya bisa dilihat oleh Admin.</span>
+            <span>Publik hanya melihat Username &amp; Status. Nominal saldo hanya terlihat oleh pemilik akun yang login Google &amp; Admin.</span>
           </p>
         </section>
 
-        {/* ─── BAGIAN 2: FORM PENDAFTARAN PESERTA ───────────────────────── */}
-        <section ref={formRef} className="dp-card" aria-label="Form Pendaftaran Peserta">
+        {/* ─── BAGIAN 2: FORM PENDAFTARAN MEMBER ────────────────────────── */}
+        {!myMember && (
+          <section ref={formRef} className="dp-card" aria-label="Form Pendaftaran Member">
+            <div className="dp-card-head">
+              <div>
+                <h2 className="dp-card-title">
+                  <i className="fas fa-user-plus" style={{ fontSize: '1rem' }} />
+                  <span>Form Pendaftaran Anggota Member</span>
+                </h2>
+                <p className="dp-card-desc">
+                  Buat username member beserta kontak IG, TikTok, dan WhatsApp (privat hanya untuk Admin).
+                </p>
+              </div>
+            </div>
+
+            {submitState && (
+              <div
+                className={`dp-status-box ${submitState.type === 'success' || submitState.type === 'duplicate' ? 'found' : 'not-found'}`}
+                style={{ marginTop: 0, marginBottom: '18px' }}
+              >
+                <span className={`dp-status-badge ${submitState.type === 'success' ? 'ok' : 'warn'}`}>
+                  <i className={submitState.type === 'success' ? 'fas fa-check-circle' : 'fas fa-info-circle'} />
+                  <span>
+                    {submitState.type === 'success'
+                      ? 'Pendaftaran Berhasil'
+                      : submitState.type === 'duplicate'
+                        ? 'Nomor WA Sudah Terdaftar'
+                        : 'Periksa Data'}
+                  </span>
+                </span>
+                <p style={{ margin: 0, fontSize: '13px', color: 'var(--ed-ink-2)' }}>{submitState.message}</p>
+              </div>
+            )}
+
+            <form onSubmit={handleRegister} className="dp-form-grid">
+              <div>
+                <label className="dp-label" htmlFor="dp-name">Nama / Username Member *</label>
+                <input
+                  id="dp-name"
+                  type="text"
+                  className="dp-input"
+                  placeholder="Contoh: aditya_klaten"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="dp-label" htmlFor="dp-wa">Nomor WhatsApp * (Privat)</label>
+                <input
+                  id="dp-wa"
+                  type="tel"
+                  className="dp-input"
+                  placeholder="Contoh: 08992020444"
+                  value={form.whatsapp}
+                  onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="dp-label" htmlFor="dp-ig">Username Instagram (Opsional · Privat)</label>
+                <input
+                  id="dp-ig"
+                  type="text"
+                  className="dp-input"
+                  placeholder="Contoh: @adityaa.cb"
+                  value={form.instagram}
+                  onChange={(e) => setForm({ ...form, instagram: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="dp-label" htmlFor="dp-tt">Username TikTok (Opsional · Privat)</label>
+                <input
+                  id="dp-tt"
+                  type="text"
+                  className="dp-input"
+                  placeholder="Contoh: @adityaa.cb"
+                  value={form.tiktok}
+                  onChange={(e) => setForm({ ...form, tiktok: e.target.value })}
+                />
+              </div>
+
+              <div className="dp-field-full">
+                <label className="dp-label" htmlFor="dp-city">Alamat / Kota Domisili * (Privat)</label>
+                <input
+                  id="dp-city"
+                  type="text"
+                  className="dp-input"
+                  placeholder="Contoh: Klaten, Jawa Tengah"
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="dp-field-full" style={{ marginTop: '4px' }}>
+                <button
+                  type="submit"
+                  className="dp-btn dp-btn-primary"
+                  style={{ width: '100%', padding: '13px 18px' }}
+                  disabled={submitting}
+                >
+                  <i className={submitting ? 'fas fa-spinner fa-spin' : 'fas fa-check'} />
+                  <span>{submitting ? 'Menyimpan Pendaftaran...' : 'Daftar Anggota Member'}</span>
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {/* ─── BAGIAN 3: DEPOSIT MINIMAL RP 10.000 VIA QRIS + KIRIM WA ──── */}
+        <section ref={qrisRef} className="dp-card" aria-label="Deposit QRIS Anggota Member">
           <div className="dp-card-head">
             <div>
               <h2 className="dp-card-title">
-                <i className="fas fa-user-plus" style={{ fontSize: '1rem' }} />
-                <span>Form Pendaftaran Baru</span>
+                <i className="fas fa-qrcode" style={{ fontSize: '1rem' }} />
+                <span>Deposit Anggota (Min. Rp 10.000)</span>
               </h2>
               <p className="dp-card-desc">
-                Buat username peserta Anda beserta kontak IG, TikTok, dan WhatsApp (privat untuk Admin).
+                Sebagai tanda keseriusan ikut lelang. Saldo deposit utuh milik Anda &amp; otomatis bisa memotong total belanja saat menang lelang.
               </p>
             </div>
           </div>
 
-          {submitState && (
-            <div
-              className={`dp-status-box ${submitState.type === 'success' || submitState.type === 'duplicate' ? 'found' : 'not-found'}`}
-              style={{ marginTop: 0, marginBottom: '18px' }}
-            >
-              <span className={`dp-status-badge ${submitState.type === 'success' ? 'ok' : 'warn'}`}>
-                <i className={submitState.type === 'success' ? 'fas fa-check-circle' : 'fas fa-info-circle'} />
-                <span>
-                  {submitState.type === 'success'
-                    ? 'Pendaftaran Berhasil'
-                    : submitState.type === 'duplicate'
-                      ? 'Nomor WA Sudah Terdaftar'
-                      : 'Periksa Data'}
-                </span>
-              </span>
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--ed-ink-2)' }}>{submitState.message}</p>
-              {submitState.participant && (() => {
-                const v = renderVerificationLabel(submitState.participant.verification_status);
-                return (
-                  <div className="dp-match-item" style={{ marginTop: '10px', gridTemplateColumns: 'repeat(2, 1fr)' }}>
-                    <div className="dp-match-field">
-                      <span>Nama / Username</span>
-                      <strong>{submitState.participant.name}</strong>
-                    </div>
-                    <div className="dp-match-field">
-                      <span>Status</span>
-                      <strong style={{ color: v.color }}>{v.text}</strong>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-
-          <form onSubmit={handleRegister} className="dp-form-grid">
-            <div>
-              <label className="dp-label" htmlFor="dp-name">Nama / Username Peserta *</label>
-              <input
-                id="dp-name"
-                type="text"
-                className="dp-input"
-                placeholder="Contoh: aditya_klaten"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                required
-              />
-            </div>
-
-            <div>
-              <label className="dp-label" htmlFor="dp-wa">Nomor WhatsApp * (Privat)</label>
-              <input
-                id="dp-wa"
-                type="tel"
-                className="dp-input"
-                placeholder="Contoh: 08992020444"
-                value={form.whatsapp}
-                onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
-                required
-              />
-            </div>
-
-            <div>
-              <label className="dp-label" htmlFor="dp-ig">Username Instagram (Opsional · Privat)</label>
-              <input
-                id="dp-ig"
-                type="text"
-                className="dp-input"
-                placeholder="Contoh: @adityaa.cb"
-                value={form.instagram}
-                onChange={(e) => setForm({ ...form, instagram: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label className="dp-label" htmlFor="dp-tt">Username TikTok (Opsional · Privat)</label>
-              <input
-                id="dp-tt"
-                type="text"
-                className="dp-input"
-                placeholder="Contoh: @adityaa.cb"
-                value={form.tiktok}
-                onChange={(e) => setForm({ ...form, tiktok: e.target.value })}
-              />
-            </div>
-
-            <div className="dp-field-full">
-              <label className="dp-label" htmlFor="dp-city">Alamat / Kota Domisili * (Privat)</label>
-              <input
-                id="dp-city"
-                type="text"
-                className="dp-input"
-                placeholder="Contoh: Klaten, Jawa Tengah"
-                value={form.city}
-                onChange={(e) => setForm({ ...form, city: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="dp-field-full" style={{ marginTop: '4px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', alignItems: 'center' }}>
+            <div style={{ textAlign: 'center' }}>
               <button
-                type="submit"
-                className="dp-btn dp-btn-primary"
-                style={{ width: '100%', padding: '13px 18px' }}
-                disabled={submitting}
+                type="button"
+                onClick={() => setZoomQris(true)}
+                style={{
+                  padding: '8px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--ed-rule-strong)',
+                  background: '#ffffff',
+                  cursor: 'pointer',
+                  display: 'inline-block',
+                }}
+                title="Klik untuk memperbesar QRIS"
               >
-                <i className={submitting ? 'fas fa-spinner fa-spin' : 'fas fa-check'} />
-                <span>{submitting ? 'Menyimpan Pendaftaran...' : 'Daftar Anggota Member'}</span>
+                <img
+                  src="/qris.jpeg"
+                  alt="QRIS Deposit cans.betta x cupangklaten"
+                  style={{ width: '200px', maxWidth: '100%', height: 'auto', display: 'block', borderRadius: '6px' }}
+                />
               </button>
+              <div style={{ marginTop: '6px', fontSize: '11px', color: 'var(--ed-ink-muted)' }}>
+                Ketuk gambar QRIS untuk memperbesar
+              </div>
             </div>
-          </form>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ fontSize: '13px', lineHeight: 1.65, color: 'var(--ed-ink-2)' }}>
+                <strong style={{ color: 'var(--ed-ink)', display: 'block', marginBottom: '4px' }}>
+                  Langkah Aktivasi Deposit:
+                </strong>
+                1. Scan <strong>QRIS</strong> di samping dan transfer minimal <strong>Rp 10.000</strong>.<br />
+                2. Screenshot bukti transfer.<br />
+                3. Klik tombol di bawah untuk kirim bukti TF ke <strong>WhatsApp Admin</strong>.<br />
+                4. Admin akan langsung memverifikasi &amp; menambahkan saldo deposit ke akun Anda.
+              </div>
+
+              <a
+                href={waDepositUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="dp-btn"
+                style={{ background: '#16a34a', color: '#ffffff', width: '100%', padding: '12px 16px' }}
+              >
+                <i className="fab fa-whatsapp" style={{ fontSize: '16px' }} />
+                <span>Kirim Bukti TF ke WhatsApp Admin</span>
+              </a>
+            </div>
+          </div>
         </section>
       </main>
+
+      {/* Lightbox Perbesar QRIS */}
+      {zoomQris && (
+        <div className="ed-modal-backdrop" onClick={() => setZoomQris(false)}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ background: '#ffffff', padding: '14px', borderRadius: '14px', maxWidth: '380px', width: '92%', position: 'relative', textAlign: 'center' }}
+          >
+            <img src="/qris.jpeg" alt="QRIS cans.betta x cupangklaten" style={{ width: '100%', height: 'auto', borderRadius: '8px', display: 'block' }} />
+            <button
+              type="button"
+              onClick={() => setZoomQris(false)}
+              className="dp-btn dp-btn-primary"
+              style={{ marginTop: '10px', width: '100%', background: '#131519', color: '#ffffff' }}
+            >
+              Tutup QRIS
+            </button>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

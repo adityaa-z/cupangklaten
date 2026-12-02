@@ -27,6 +27,8 @@ export async function ensureParticipantTables() {
   await execute(`
     CREATE TABLE IF NOT EXISTS participants (
       id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT DEFAULT NULL,
+      user_email VARCHAR(190) DEFAULT NULL,
       name VARCHAR(150) NOT NULL,
       social_username VARCHAR(120) DEFAULT NULL,
       instagram VARCHAR(120) DEFAULT NULL,
@@ -36,10 +38,25 @@ export async function ensureParticipantTables() {
       city VARCHAR(150) NOT NULL,
       interest_category VARCHAR(60) DEFAULT 'Keduanya',
       verification_status ENUM('pending', 'verified', 'rejected') DEFAULT 'pending',
+      deposit_balance DECIMAL(15,0) NOT NULL DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       INDEX idx_participants_wa (whatsapp_normalized),
-      INDEX idx_participants_name (name)
+      INDEX idx_participants_name (name),
+      INDEX idx_participants_email (user_email)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await execute(`
+    CREATE TABLE IF NOT EXISTS participant_deposits (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      participant_id INT NOT NULL,
+      type ENUM('topup', 'deduct', 'refund', 'forfeit') DEFAULT 'topup',
+      amount DECIMAL(15,0) NOT NULL DEFAULT 0,
+      balance_after DECIMAL(15,0) NOT NULL DEFAULT 0,
+      notes TEXT DEFAULT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_pdep_participant (participant_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
@@ -86,9 +103,12 @@ export async function ensureParticipantTables() {
     } catch (_) {}
   };
 
+  await addColIfMissing('user_id', 'INT DEFAULT NULL');
+  await addColIfMissing('user_email', 'VARCHAR(190) DEFAULT NULL');
   await addColIfMissing('verification_status', "ENUM('pending', 'verified', 'rejected') DEFAULT 'pending'");
   await addColIfMissing('instagram', 'VARCHAR(120) DEFAULT NULL');
   await addColIfMissing('tiktok', 'VARCHAR(120) DEFAULT NULL');
+  await addColIfMissing('deposit_balance', 'DECIMAL(15,0) NOT NULL DEFAULT 0');
 
   tablesEnsured = true;
 }

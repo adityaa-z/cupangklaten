@@ -11,6 +11,7 @@ export default function ProfilPage() {
     const router = useRouter();
     const [userData, setUserData] = useState(null);
     const [wonAuctions, setWonAuctions] = useState([]);
+    const [memberProfile, setMemberProfile] = useState(null);
     const [loading, setLoading] = useState(true);
 
     const [isEditing, setIsEditing] = useState(false);
@@ -32,6 +33,7 @@ export default function ProfilPage() {
                 const data = await res.json();
                 setUserData(data.user);
                 setWonAuctions(data.wonAuctions);
+                setMemberProfile(data.memberProfile || null);
                 setEditForm({ 
                     name: data.user.name || '', 
                     phone: data.user.phone || '', 
@@ -129,6 +131,43 @@ export default function ProfilPage() {
                                 </div>
                             </div>
                         </div>
+                    </div>
+
+                    {/* Kartu Saldo Deposit & Status Anggota Member */}
+                    <div className="profil-card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+                        <div>
+                            <div style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#64748b', marginBottom: '4px' }}>
+                                Saldo Deposit Anggota Member
+                            </div>
+                            {memberProfile ? (
+                                <>
+                                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#10b981' }}>
+                                        Rp {Number(memberProfile.deposit_balance || 0).toLocaleString('id-ID')}
+                                    </div>
+                                    <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '2px' }}>
+                                        Username: <strong>{memberProfile.name}</strong> · Status:{' '}
+                                        <strong>
+                                            {memberProfile.verification_status === 'verified'
+                                                ? 'Terverifikasi Admin'
+                                                : memberProfile.verification_status === 'rejected'
+                                                    ? 'Ditolak'
+                                                    : 'Menunggu Verifikasi'}
+                                        </strong>
+                                    </div>
+                                </>
+                            ) : (
+                                <div style={{ fontSize: '0.9rem', color: '#64748b' }}>
+                                    Belum terhubung ke data Anggota Member. Daftar di halaman Anggota Member untuk mulai deposit.
+                                </div>
+                            )}
+                        </div>
+                        <button
+                            onClick={() => router.push('/daftar-peserta')}
+                            className="btn btn-primary"
+                            style={{ width: 'auto', padding: '0.65rem 1.2rem' }}
+                        >
+                            {memberProfile ? 'Top-Up / Riwayat Deposit' : 'Daftar Anggota Member'}
+                        </button>
                     </div>
 
                     {/* Riwayat Kemenangan Lelang */}

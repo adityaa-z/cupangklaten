@@ -167,6 +167,206 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
   );
 }
 
+/* ─── Modal Kelola Saldo Deposit (Tambah / Kurangi + Riwayat) ────────────── */
+function DepositManagerModal({ participant, onClose, onSaved }) {
+  const [type, setType] = useState('topup'); // 'topup' | 'deduct' | 'refund' | 'forfeit'
+  const [amount, setAmount] = useState('10000');
+  const [notes, setNotes] = useState('');
+  const [autoVerify, setAutoVerify] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [history, setHistory] = useState([]);
+  const [loadingHist, setLoadingHist] = useState(false);
+
+  const loadHistory = useCallback(async () => {
+    if (!participant?.id) return;
+    setLoadingHist(true);
+    try {
+      const res = await fetch(`/api/admin/participants/deposit?participant_id=${participant.id}`);
+      if (res.ok) setHistory(await res.json());
+    } catch (_) {}
+    finally { setLoadingHist(false); }
+  }, [participant]);
+
+  useEffect(() => {
+    if (!participant) return;
+    setType('topup');
+    setAmount('10000');
+    setNotes('');
+    setAutoVerify(true);
+    setError('');
+    loadHistory();
+  }, [participant, loadHistory]);
+
+  if (!participant) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/participants/deposit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          participant_id: participant.id,
+          type,
+          amount: Number(amount),
+          notes,
+          auto_verify: autoVerify,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Gagal memperbarui deposit.');
+        return;
+      }
+      onSaved(
+        type === 'topup'
+          ? `Deposit +${formatRp(amount)} ditambahkan untuk ${participant.name}!`
+          : `Deposit -${formatRp(amount)} dikurangi dari ${participant.name}.`
+      );
+    } catch {
+      setError('Gagal menghubungi server.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-container" style={{ maxWidth: '560px' }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3 className="modal-title">Kelola Deposit · {participant.name}</h3>
+          <button type="button" className="btn-close" onClick={onClose}>&times;</button>
+        </div>
+        <div className="modal-body">
+          <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'var(--adm-bg-elevated)', border: '1px solid var(--adm-rule-strong)', marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono), monospace', color: 'var(--adm-ink-muted)', textTransform: 'uppercase' }}>
+                Saldo Deposit Saat Ini
+              </div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 700, fontFamily: 'var(--font-mono), monospace', color: 'var(--adm-ok)' }}>
+                {formatRp(participant.deposit_balance || 0)}
+              </div>
+            </div>
+            <span className={`status-badge ${(participant.deposit_balance || 0) >= 10000 ? 'status-tersedia' : 'status-terjual'}`}>
+              {(participant.deposit_balance || 0) >= 10000 ? 'Deposit Aktif' : 'Di Bawah 10rb'}
+            </span>
+          </div>
+
+          {error && (
+            <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--adm-danger-bg)', color: 'var(--adm-danger)', fontSize: '12.5px', marginBottom: '12px' }}>
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <div className="form-row">
+              <div className="form-group">
+                <label>Jenis Perubahan *</label>
+                <select value={type} onChange={(e) => setType(e.target.value)}>
+                  <option value="topup">+ Tambah Deposit (TF Masuk)</option>
+                  <option value="deduct">- Potong Deposit (Dipakai Belanja)</option>
+                  <option value="refund">- Refund (Kembalikan ke Peserta)</option>
+                  <option value="forfeit">- Hangus (Bid &amp; Run)</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Nominal (Rp) *</label>
+                <input
+                  type="number"
+                  min="1000"
+                  step="1000"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label>Catatan (Opsional)</label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={type === 'topup' ? 'Contoh: TF QRIS 10rb via WA' : 'Contoh: Potong tagihan Plakat / Refund'}
+              />
+            </div>
+
+            {type === 'topup' && (
+              <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <input
+                  id="autoVerifyDeposit"
+                  type="checkbox"
+                  checked={autoVerify}
+                  onChange={(e) => setAutoVerify(e.target.checked)}
+                  style={{ width: 'auto' }}
+                />
+                <label htmlFor="autoVerifyDeposit" style={{ margin: 0, textTransform: 'none', letterSpacing: 0, fontSize: '12.5px', cursor: 'pointer' }}>
+                  Otomatis ubah status peserta menjadi Terverifikasi (jika saldo ≥ Rp 10.000)
+                </label>
+              </div>
+            )}
+
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Menyimpan...' : type === 'topup' ? '+ Tambah Saldo Deposit' : '- Kurangi Saldo Deposit'}
+            </button>
+          </form>
+
+          {/* Riwayat Mutasi Deposit */}
+          <div style={{ marginTop: '18px', borderTop: '1px solid var(--adm-rule)', paddingTop: '12px' }}>
+            <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono), monospace', color: 'var(--adm-ink-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
+              Riwayat Mutasi Deposit ({history.length})
+            </div>
+            {loadingHist ? (
+              <div style={{ fontSize: '12px', color: 'var(--adm-ink-muted)' }}>Memuat riwayat...</div>
+            ) : history.length === 0 ? (
+              <div style={{ fontSize: '12px', color: 'var(--adm-ink-muted)' }}>Belum ada mutasi deposit.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '180px', overflowY: 'auto' }}>
+                {history.map((h) => {
+                  const isTopup = h.type === 'topup';
+                  return (
+                    <div
+                      key={h.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '7px 10px',
+                        borderRadius: '8px',
+                        background: 'var(--adm-bg-elevated)',
+                        fontSize: '12px',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{h.notes}</div>
+                        <div style={{ fontSize: '10.5px', color: 'var(--adm-ink-muted)' }}>
+                          {new Date(h.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono), monospace' }}>
+                        <div style={{ fontWeight: 700, color: isTopup ? 'var(--adm-ok)' : 'var(--adm-danger)' }}>
+                          {isTopup ? '+' : '-'}{formatRp(h.amount)}
+                        </div>
+                        <div style={{ fontSize: '10px', color: 'var(--adm-ink-muted)' }}>
+                          Sisa: {formatRp(h.balance_after)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ─── Modal Catat Transaksi Harian (Searchable Autocomplete + Quick Add) ──── */
 export function QuickTransactionModal({
   open,
@@ -186,6 +386,8 @@ export function QuickTransactionModal({
   const [notes, setNotes] = useState('');
   const [txDate, setTxDate] = useState(() => getWibToday());
   const [segmen, setSegmen] = useState('showroom');
+  const [useDeposit, setUseDeposit] = useState(false);
+  const [depositDeduct, setDepositDeduct] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -201,6 +403,8 @@ export function QuickTransactionModal({
     setNotes('');
     setTxDate(getWibToday());
     setSegmen('showroom');
+    setUseDeposit(false);
+    setDepositDeduct('');
     setDropdownOpen(false);
     if (preselectedParticipant) {
       setSelectedParticipant(preselectedParticipant);
@@ -253,6 +457,7 @@ export function QuickTransactionModal({
           notes,
           transaction_date: txDate,
           segmen,
+          use_deposit_amount: useDeposit ? Number(depositDeduct || 0) : 0,
         }),
       });
       const data = await res.json();
@@ -456,6 +661,43 @@ export function QuickTransactionModal({
                 </div>
               </div>
 
+              {selectedParticipant && Number(selectedParticipant.deposit_balance || 0) > 0 && (
+                <div style={{ padding: '10px 12px', borderRadius: '9px', background: 'var(--adm-bg-elevated)', border: '1px solid var(--adm-rule-strong)', marginBottom: '12px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', marginBottom: useDeposit ? '8px' : 0 }}>
+                    <input
+                      type="checkbox"
+                      checked={useDeposit}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setUseDeposit(checked);
+                        if (checked) {
+                          const maxUse = Math.min(
+                            Number(selectedParticipant.deposit_balance || 0),
+                            Number(amount || selectedParticipant.deposit_balance || 0)
+                          );
+                          setDepositDeduct(String(maxUse));
+                        }
+                      }}
+                      style={{ width: 'auto' }}
+                    />
+                    <span style={{ fontSize: '12.5px', fontWeight: 600 }}>
+                      Potong dari Saldo Deposit (Tersedia: <strong style={{ color: 'var(--adm-ok)' }}>{formatRp(selectedParticipant.deposit_balance)}</strong>)
+                    </span>
+                  </label>
+                  {useDeposit && (
+                    <input
+                      type="number"
+                      min="1000"
+                      max={selectedParticipant.deposit_balance}
+                      value={depositDeduct}
+                      onChange={(e) => setDepositDeduct(e.target.value)}
+                      placeholder="Nominal deposit yang dipotong"
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid var(--adm-rule-strong)', background: 'var(--adm-surface)', color: 'var(--adm-ink)', fontSize: '13px' }}
+                    />
+                  )}
+                </div>
+              )}
+
               <div style={{ fontSize: '11.5px', color: 'var(--adm-ink-muted)', marginBottom: '14px' }}>
                 <i className="fas fa-link" style={{ marginRight: '5px' }} />
                 Transaksi ini otomatis menambah total belanja peserta, peringkat Top Spender, dan tercatat sebagai pemasukan di modul Keuangan.
@@ -495,6 +737,7 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'verified' | 'rejected'
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [depositTarget, setDepositTarget] = useState(null);
 
   const pendingCount = useMemo(
     () => participants.filter((p) => (p.verification_status || 'pending') === 'pending').length,
@@ -617,6 +860,7 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
               <th>WhatsApp</th>
               <th>Domisili</th>
               <th>Verifikasi</th>
+              <th>Saldo Deposit</th>
               <th>Total Belanja</th>
               <th>Aksi</th>
             </tr>
@@ -624,7 +868,7 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--adm-ink-muted)' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '2rem', color: 'var(--adm-ink-muted)' }}>
                   {searchQ.trim()
                     ? `Username/WA "${searchQ}" belum terdaftar. Klik "+ Daftar Peserta Baru" untuk mendaftarkannya.`
                     : 'Belum ada data peserta pada filter ini.'}
@@ -701,6 +945,18 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
                         </span>
                       )}
                     </td>
+                    <td data-label="Saldo Deposit">
+                      <div style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700, color: (p.deposit_balance || 0) >= 10000 ? 'var(--adm-ok)' : 'var(--adm-ink-muted)' }}>
+                        {formatRp(p.deposit_balance || 0)}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDepositTarget(p)}
+                        style={{ marginTop: '3px', padding: '2px 7px', borderRadius: '5px', border: '1px solid var(--adm-rule-strong)', background: 'transparent', color: 'var(--adm-ink-2)', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        <i className="fas fa-wallet" style={{ marginRight: '4px' }} />Kelola
+                      </button>
+                    </td>
                     <td data-label="Total Belanja">
                       <div style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700 }}>
                         {formatRp(p.total_spent)}
@@ -776,6 +1032,16 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
         onSaved={() => {
           setModalOpen(false);
           onToast('Data peserta berhasil disimpan!');
+          onRefresh();
+        }}
+      />
+
+      <DepositManagerModal
+        participant={depositTarget}
+        onClose={() => setDepositTarget(null)}
+        onSaved={(msg) => {
+          setDepositTarget(null);
+          onToast(msg);
           onRefresh();
         }}
       />

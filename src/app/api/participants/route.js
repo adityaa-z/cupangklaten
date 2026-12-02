@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { query, execute } from '@/lib/db';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/lib/auth';
 import { ensureParticipantTables, normalizeWhatsapp } from '@/lib/participantsDb';
 
 export const dynamic = 'force-dynamic';
 
 // GET /api/participants?q=... -> Cek status pendaftaran publik
-// PRIVASI KETAT: Hanya mengembalikan Nama/Username & Status Verifikasi (TIDAK pernah mengirim WA, IG, TikTok, atau Alamat)
+// PRIVASI KETAT: Hanya mengembalikan Nama/Username, Status Verifikasi & boolean has_deposit (TIDAK pernah mengirim nominal saldo, WA, IG, TikTok, atau Alamat)
 export async function GET(request) {
   try {
     await ensureParticipantTables();
@@ -22,7 +24,7 @@ export async function GET(request) {
 
     const rows = isPhoneQuery
       ? await query(
-          `SELECT id, name, verification_status
+          `SELECT id, name, verification_status, deposit_balance
            FROM participants
            WHERE whatsapp_normalized = ?
            ORDER BY created_at DESC
@@ -30,7 +32,7 @@ export async function GET(request) {
           [normWa]
         )
       : await query(
-          `SELECT id, name, verification_status
+          `SELECT id, name, verification_status, deposit_balance
            FROM participants
            WHERE LOWER(name) LIKE LOWER(?)
            ORDER BY created_at DESC
@@ -42,6 +44,7 @@ export async function GET(request) {
       id: r.id,
       name: r.name,
       verification_status: r.verification_status || 'pending',
+      has_deposit: Number(r.deposit_balance || 0) >= 10000,
     }));
 
     return NextResponse.json({ found: matches.length > 0, matches });
@@ -51,10 +54,14 @@ export async function GET(request) {
   }
 }
 
-// POST /api/participants -> Daftar peserta baru (data WA, IG, TikTok, Domisili disimpan privat)
+// POST /api/participants -> Daftar anggota member (otomatis terhubung ke akun Google jika sedang login)
 export async function POST(request) {
   try {
     await ensureParticipantTables();
+    const session = await getServerSession(authOptions);
+    const userId = session?.user?.id ? Number(session.user.id) : null;
+    const userEmail = session?.user?.email || null;
+
     const body = await request.json();
 
     const name = String(body.name || '').trim();
@@ -80,18 +87,38 @@ export async function POST(request) {
 
     // Cek duplikat berdasarkan nomor WA ter-normalisasi
     const existing = await query(
-      'SELECT id, name, verification_status FROM participants WHERE whatsapp_normalized = ? LIMIT 1',
+      'SELECT id, user_id, user_email, name, verification_status, deposit_balance FROM participants WHERE whatsapp_normalized = ? LIMIT 1',
       [whatsapp_normalized]
     );
 
     if (existing.length > 0) {
+      const ex = existing[0];
+      // Jika nomor WA sudah terdaftar tapi belum terhubung ke akun Google, dan user saat ini login Google, hubungkan otomatis!
+      if (userId && userEmail && !ex.user_email) {
+        await execute(
+          'UPDATE participants SET user_id = ?, user_email = ? WHERE id = ?',
+          [userId, userEmail, ex.id]
+        );
+        return NextResponse.json({
+          success: true,
+          linkedExisting: true,
+          participant: {
+            id: ex.id,
+            name: ex.name,
+            verification_status: ex.verification_status || 'pending',
+            has_deposit: Number(ex.deposit_balance || 0) >= 10000,
+          },
+        });
+      }
+
       return NextResponse.json(
         {
           error: 'Nomor WhatsApp ini sudah terdaftar sebelumnya.',
           alreadyRegistered: true,
           participant: {
-            name: existing[0].name,
-            verification_status: existing[0].verification_status || 'pending',
+            name: ex.name,
+            verification_status: ex.verification_status || 'pending',
+            has_deposit: Number(ex.deposit_balance || 0) >= 10000,
           },
         },
         { status: 409 }
@@ -103,18 +130,18 @@ export async function POST(request) {
       .join(' · ');
 
     const result = await execute(
-      `INSERT INTO participants (name, social_username, instagram, tiktok, whatsapp, whatsapp_normalized, city, verification_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
-      [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city]
+      `INSERT INTO participants (user_id, user_email, name, social_username, instagram, tiktok, whatsapp, whatsapp_normalized, city, verification_status, deposit_balance)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0)`,
+      [userId, userEmail, name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city]
     );
 
-    // Hanya kembalikan Nama/Username & Status Verifikasi
     return NextResponse.json({
       success: true,
       participant: {
         id: result.insertId,
         name,
         verification_status: 'pending',
+        has_deposit: false,
       },
     });
   } catch (err) {

@@ -74,16 +74,22 @@ export async function POST(request) {
       );
     }
 
-    const pRows = await query('SELECT id, name FROM participants WHERE id = ? LIMIT 1', [participant_id]);
+    const pRows = await query('SELECT id, name, deposit_balance FROM participants WHERE id = ? LIMIT 1', [participant_id]);
     if (pRows.length === 0) {
       return NextResponse.json({ error: 'Data peserta tidak ditemukan.' }, { status: 404 });
     }
     const participant = pRows[0];
 
+    // Opsional: potong saldo deposit peserta jika admin memilih pakai deposit
+    const requestedDeduct = Math.max(0, Math.round(Number(body.use_deposit_amount) || 0));
+    const currentDeposit = Number(participant.deposit_balance || 0);
+    const actualDeduct = Math.min(requestedDeduct, currentDeposit, amount);
+
     // 1. Otomatis catat sebagai pemasukan di tabel finance_keuangan (modul Keuangan)
     const financeDateTime =
       transaction_date === todayWIB ? now : new Date(`${transaction_date}T12:00:00+07:00`);
-    const financeDesc = `[${transaction_type}] ${participant.name} (${qty} ekor)${notes ? ` - ${notes}` : ''}`;
+    const depositNotePart = actualDeduct > 0 ? ` [Potong Deposit Rp ${actualDeduct.toLocaleString('id-ID')}]` : '';
+    const financeDesc = `[${transaction_type}] ${participant.name} (${qty} ekor)${notes ? ` - ${notes}` : ''}${depositNotePart}`;
 
     const finResult = await execute(
       `INSERT INTO finance_keuangan (tanggal, pengeluaran, harga, pendapatan_kotor, keterangan, segmen)
@@ -100,10 +106,27 @@ export async function POST(request) {
       [participant_id, transaction_type, qty, amount, notes || null, transaction_date, finance_id]
     );
 
+    // 3. Jika potong deposit, kurangi saldo deposit peserta & catat di riwayat mutasi
+    if (actualDeduct > 0) {
+      const nextDeposit = currentDeposit - actualDeduct;
+      await execute('UPDATE participants SET deposit_balance = ? WHERE id = ?', [nextDeposit, participant_id]);
+      await execute(
+        `INSERT INTO participant_deposits (participant_id, type, amount, balance_after, notes)
+         VALUES (?, 'deduct', ?, ?, ?)`,
+        [
+          participant_id,
+          actualDeduct,
+          nextDeposit,
+          `Potong deposit untuk transaksi ${transaction_type} (${qty} ekor)${notes ? ` - ${notes}` : ''}`,
+        ]
+      );
+    }
+
     return NextResponse.json({
       success: true,
       id: txResult.insertId,
       finance_id,
+      deposit_deducted: actualDeduct,
     });
   } catch (err) {
     console.error('Admin Transactions POST Error:', err);
