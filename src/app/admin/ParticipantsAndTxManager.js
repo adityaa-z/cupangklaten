@@ -20,6 +20,7 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
     tiktok: '',
     whatsapp: '',
     city: '',
+    shipping_cost_per_kg: '',
     verification_status: 'verified',
   });
   const [saving, setSaving] = useState(false);
@@ -35,6 +36,7 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
         tiktok: initial.tiktok || '',
         whatsapp: initial.whatsapp || '',
         city: initial.city || '',
+        shipping_cost_per_kg: initial.shipping_cost_per_kg ? String(initial.shipping_cost_per_kg) : '',
         verification_status: initial.verification_status || 'pending',
       });
     } else {
@@ -44,6 +46,7 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
         tiktok: '',
         whatsapp: '',
         city: '',
+        shipping_cost_per_kg: '',
         verification_status: 'verified',
       });
     }
@@ -145,16 +148,28 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
                 />
               </div>
               <div className="form-group">
-                <label>Status Verifikasi</label>
-                <select
-                  value={form.verification_status}
-                  onChange={(e) => setForm({ ...form, verification_status: e.target.value })}
-                >
-                  <option value="verified">Terverifikasi</option>
-                  <option value="pending">Menunggu Verifikasi</option>
-                  <option value="rejected">Ditolak</option>
-                </select>
+                <label>Estimasi Ongkir / kg (Rp · Khusus Admin)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  value={form.shipping_cost_per_kg}
+                  onChange={(e) => setForm({ ...form, shipping_cost_per_kg: e.target.value })}
+                  placeholder="Contoh: 18000"
+                />
               </div>
+            </div>
+
+            <div className="form-group">
+              <label>Status Verifikasi</label>
+              <select
+                value={form.verification_status}
+                onChange={(e) => setForm({ ...form, verification_status: e.target.value })}
+              >
+                <option value="verified">Terverifikasi</option>
+                <option value="pending">Menunggu Verifikasi</option>
+                <option value="rejected">Ditolak</option>
+              </select>
             </div>
 
             <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -367,6 +382,324 @@ function DepositManagerModal({ participant, onClose, onSaved }) {
   );
 }
 
+/* ─── Modal Tagihan WA Otomatis (Khusus Admin · Live Lelang & Reguler) ───── */
+function WaInvoiceModal({ target, onClose, onShippingSaved }) {
+  // target: { id, name, whatsapp, whatsapp_normalized, city, shipping_cost_per_kg, deposit_balance, items?: [{ fish_code, qty, amount, notes }] }
+  const [items, setItems] = useState([]);
+  const [ongkirPerKg, setOngkirPerKg] = useState('0');
+  const [weightKg, setWeightKg] = useState('1');
+  const [packingCost, setPackingCost] = useState('10000');
+  const [saveShipping, setSaveShipping] = useState(true);
+  const [deductDeposit, setDeductDeposit] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [savingShip, setSavingShip] = useState(false);
+
+  useEffect(() => {
+    if (!target) return;
+    const initItems =
+      Array.isArray(target.items) && target.items.length > 0
+        ? target.items.map((it, idx) => ({
+            id: idx + 1,
+            fish_code: it.fish_code || it.notes || `Ikan #${idx + 1}`,
+            qty: Number(it.qty || 1),
+            amount: Number(it.amount || 0),
+          }))
+        : [{ id: 1, fish_code: '', qty: 1, amount: 0 }];
+    setItems(initItems);
+    setOngkirPerKg(String(Number(target.shipping_cost_per_kg || 0)));
+    setWeightKg('1');
+    setPackingCost('10000');
+    setSaveShipping(true);
+    setDeductDeposit(false);
+    setCopied(false);
+  }, [target]);
+
+  if (!target) return null;
+
+  const totalFish = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+  const subtotalFish = items.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+  const ongkirRate = Math.max(0, Number(ongkirPerKg) || 0);
+  const kg = Math.max(0, Number(weightKg) || 0);
+  const totalOngkir = Math.round(ongkirRate * kg);
+  const packing = Math.max(0, Number(packingCost) || 0);
+  const availableDeposit = Number(target.deposit_balance || 0);
+  const grossTotal = subtotalFish + totalOngkir + packing;
+  const depositUsed = deductDeposit ? Math.min(availableDeposit, grossTotal) : 0;
+  const grandTotal = Math.max(0, grossTotal - depositUsed);
+
+  const itemLines = items
+    .map((it, idx) => {
+      const label = (it.fish_code || '').trim() || `Ikan #${idx + 1}`;
+      return `${idx + 1}. Kode *${label}* (${Number(it.qty) || 1} ekor) : ${formatRp(it.amount)}`;
+    })
+    .join('\n');
+
+  const waMessage = [
+    `Halo kak *${target.name}* 👋`,
+    `Berikut rincian totalan pesanan / lelang di *cans.betta x cupangklaten*:`,
+    '',
+    `*Rincian Ikan (${totalFish} ekor):*`,
+    itemLines,
+    '',
+    `• Total Ikan : *${totalFish} ekor*`,
+    `• Subtotal Ikan : *${formatRp(subtotalFish)}*`,
+    `• Ongkir (${kg} kg × ${formatRp(ongkirRate)}) : *${formatRp(totalOngkir)}*`,
+    `• Biaya Packing : *${formatRp(packing)}*`,
+    ...(depositUsed > 0 ? [`• Potong Saldo Deposit : *-${formatRp(depositUsed)}*`] : []),
+    '━━━━━━━━━━━━━━━━━━',
+    `*TOTAL TAGIHAN : ${formatRp(grandTotal)}*`,
+    '━━━━━━━━━━━━━━━━━━',
+    '',
+    `Alamat tujuan: ${target.city || '-'}`,
+    `Mohon konfirmasi & kirim bukti transfer agar ikan segera kami siapkan untuk pengiriman. Terima kasih banyak kak! 🙏🐟`,
+  ].join('\n');
+
+  const waDigits = String(target.whatsapp_normalized || target.whatsapp || '').replace(/\D/g, '');
+  const waHref = `https://wa.me/${waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits}?text=${encodeURIComponent(waMessage)}`;
+
+  const persistShippingIfChanged = async () => {
+    if (!saveShipping || !target.id) return;
+    if (ongkirRate === Number(target.shipping_cost_per_kg || 0)) return;
+    setSavingShip(true);
+    try {
+      await fetch('/api/admin/participants/', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: target.id, action: 'update_shipping', shipping_cost_per_kg: ongkirRate }),
+      });
+      if (onShippingSaved) onShippingSaved(ongkirRate);
+    } catch (_) {}
+    finally { setSavingShip(false); }
+  };
+
+  const handleCopy = async () => {
+    await persistShippingIfChanged();
+    try {
+      await navigator.clipboard.writeText(waMessage);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (_) {}
+  };
+
+  const handleSendWa = async () => {
+    await persistShippingIfChanged();
+    window.open(waHref, '_blank', 'noopener,noreferrer');
+  };
+
+  const updateItem = (idx, field, val) => {
+    setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: val } : it)));
+  };
+
+  const addItem = () => {
+    setItems((prev) => [...prev, { id: Date.now(), fish_code: '', qty: 1, amount: 0 }]);
+  };
+
+  const removeItem = (idx) => {
+    if (items.length <= 1) return;
+    setItems((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-container" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3 className="modal-title">
+            <i className="fab fa-whatsapp" style={{ color: '#22c55e', marginRight: '8px' }} />
+            Tagihan WA · {target.name}
+          </h3>
+          <button type="button" className="btn-close" onClick={onClose}>&times;</button>
+        </div>
+        <div className="modal-body" style={{ maxHeight: '80vh', overflowY: 'auto' }}>
+          <div style={{ fontSize: '12px', color: 'var(--adm-ink-muted)', marginBottom: '12px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+            <span><i className="fas fa-map-marker-alt" style={{ marginRight: '4px' }} />{target.city || '-'}</span>
+            <span>·</span>
+            <span><i className="fab fa-whatsapp" style={{ marginRight: '4px', color: 'var(--adm-ok)' }} />{target.whatsapp}</span>
+            {availableDeposit > 0 && (
+              <>
+                <span>·</span>
+                <span style={{ color: 'var(--adm-ok)', fontWeight: 600 }}>Deposit: {formatRp(availableDeposit)}</span>
+              </>
+            )}
+          </div>
+
+          {/* Daftar Ikan */}
+          <div style={{ marginBottom: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <label style={{ margin: 0, fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--adm-ink-2)' }}>
+                Daftar Ikan (Kode · Qty · Harga)
+              </label>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ width: 'auto', padding: '4px 10px', fontSize: '11px' }}
+                onClick={addItem}
+              >
+                + Tambah Baris Ikan
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {items.map((it, idx) => (
+                <div key={it.id} style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.6fr 1fr auto', gap: '6px', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    value={it.fish_code}
+                    onChange={(e) => updateItem(idx, 'fish_code', e.target.value)}
+                    placeholder="Kode Ikan (cth: PK-01)"
+                    style={{ padding: '7px 9px', borderRadius: '7px', border: '1px solid var(--adm-rule-strong)', background: 'var(--adm-surface)', color: 'var(--adm-ink)', fontSize: '12.5px' }}
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    value={it.qty}
+                    onChange={(e) => updateItem(idx, 'qty', e.target.value)}
+                    placeholder="Qty"
+                    style={{ padding: '7px 9px', borderRadius: '7px', border: '1px solid var(--adm-rule-strong)', background: 'var(--adm-surface)', color: 'var(--adm-ink)', fontSize: '12.5px' }}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    value={it.amount}
+                    onChange={(e) => updateItem(idx, 'amount', e.target.value)}
+                    placeholder="Harga (Rp)"
+                    style={{ padding: '7px 9px', borderRadius: '7px', border: '1px solid var(--adm-rule-strong)', background: 'var(--adm-surface)', color: 'var(--adm-ink)', fontSize: '12.5px' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-icon delete"
+                    onClick={() => removeItem(idx)}
+                    disabled={items.length <= 1}
+                    title="Hapus baris"
+                    style={{ opacity: items.length <= 1 ? 0.35 : 1 }}
+                  >
+                    <i className="fas fa-times" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Ongkir, Berat, Packing */}
+          <div className="form-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+            <div className="form-group">
+              <label>Ongkir / kg (Rp)</label>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value={ongkirPerKg}
+                onChange={(e) => setOngkirPerKg(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label>Berat (kg)</label>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={weightKg}
+                onChange={(e) => setWeightKg(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label>Biaya Packing (Rp)</label>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value={packingCost}
+                onChange={(e) => setPackingCost(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', marginBottom: '12px', fontSize: '12px' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
+              <input
+                type="checkbox"
+                checked={saveShipping}
+                onChange={(e) => setSaveShipping(e.target.checked)}
+                style={{ width: 'auto' }}
+              />
+              <span>Simpan ongkir/kg ini ke data {target.name}</span>
+            </label>
+            {availableDeposit > 0 && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={deductDeposit}
+                  onChange={(e) => setDeductDeposit(e.target.checked)}
+                  style={{ width: 'auto' }}
+                />
+                <span>Potong Saldo Deposit ({formatRp(availableDeposit)})</span>
+              </label>
+            )}
+          </div>
+
+          {/* Ringkasan Total */}
+          <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'var(--adm-bg-elevated)', border: '1px solid var(--adm-rule-strong)', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--adm-ink-2)' }}>
+              Total: <strong>{totalFish} ekor</strong> · Ikan {formatRp(subtotalFish)} + Ongkir {formatRp(totalOngkir)} + Packing {formatRp(packing)}
+              {depositUsed > 0 ? ` - Deposit ${formatRp(depositUsed)}` : ''}
+            </div>
+            <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '1.2rem', fontWeight: 800, color: 'var(--adm-ok)' }}>
+              {formatRp(grandTotal)}
+            </div>
+          </div>
+
+          {/* Live Preview Pesan WA */}
+          <div style={{ marginBottom: '14px' }}>
+            <label style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--adm-ink-muted)', display: 'block', marginBottom: '5px' }}>
+              Preview Pesan WhatsApp
+            </label>
+            <pre
+              style={{
+                margin: 0,
+                padding: '10px 12px',
+                borderRadius: '8px',
+                background: 'var(--adm-surface)',
+                border: '1px solid var(--adm-rule)',
+                color: 'var(--adm-ink-2)',
+                fontSize: '11.5px',
+                lineHeight: 1.55,
+                whiteSpace: 'pre-wrap',
+                fontFamily: 'inherit',
+                maxHeight: '190px',
+                overflowY: 'auto',
+              }}
+            >
+              {waMessage}
+            </pre>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ flex: '1 1 140px' }}
+              onClick={handleCopy}
+              disabled={savingShip}
+            >
+              <i className={copied ? 'fas fa-check' : 'fas fa-copy'} />
+              <span>{copied ? 'Tersalin!' : 'Salin Teks'}</span>
+            </button>
+            <button
+              type="button"
+              className="btn"
+              style={{ flex: '2 1 200px', background: '#16a34a', color: '#ffffff', border: 'none' }}
+              onClick={handleSendWa}
+              disabled={savingShip}
+            >
+              <i className="fab fa-whatsapp" style={{ fontSize: '15px' }} />
+              <span>{savingShip ? 'Menyimpan...' : 'Kirim Tagihan ke WA Member'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ─── Modal Catat Transaksi Harian (Searchable Autocomplete + Quick Add) ──── */
 export function QuickTransactionModal({
   open,
@@ -381,6 +714,7 @@ export function QuickTransactionModal({
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const [txType, setTxType] = useState('Lelang');
+  const [fishCode, setFishCode] = useState('');
   const [qty, setQty] = useState(1);
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
@@ -398,6 +732,7 @@ export function QuickTransactionModal({
     if (!open) return;
     setError('');
     setTxType('Lelang');
+    setFishCode('');
     setQty(1);
     setAmount('');
     setNotes('');
@@ -452,6 +787,7 @@ export function QuickTransactionModal({
         body: JSON.stringify({
           participant_id: selectedParticipant.id,
           transaction_type: txType,
+          fish_code: fishCode,
           qty: Number(qty) || 1,
           amount: Number(amount),
           notes,
@@ -617,9 +953,18 @@ export function QuickTransactionModal({
                 </div>
               </div>
 
-              <div className="form-row">
+              <div className="form-row" style={{ gridTemplateColumns: '1fr 0.7fr 1fr' }}>
                 <div className="form-group">
-                  <label>Jumlah Ikan (Ekor) *</label>
+                  <label>Kode Ikan / Lot (Live)</label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: PK-01 / Lot 5"
+                    value={fishCode}
+                    onChange={(e) => setFishCode(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Jumlah (Ekor) *</label>
                   <input
                     type="number"
                     min="1"
@@ -629,7 +974,7 @@ export function QuickTransactionModal({
                   />
                 </div>
                 <div className="form-group">
-                  <label>Total Nominal Pembelian (Rp) *</label>
+                  <label>Harga Ikan (Rp) *</label>
                   <input
                     type="number"
                     min="1000"
@@ -738,6 +1083,7 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [depositTarget, setDepositTarget] = useState(null);
+  const [invoiceTarget, setInvoiceTarget] = useState(null);
 
   const pendingCount = useMemo(
     () => participants.filter((p) => (p.verification_status || 'pending') === 'pending').length,
@@ -994,7 +1340,14 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
                         {p.whatsapp}
                       </a>
                     </td>
-                    <td data-label="Domisili">{p.city}</td>
+                    <td data-label="Domisili">
+                      <div>{p.city}</div>
+                      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono), monospace', color: p.shipping_cost_per_kg > 0 ? 'var(--adm-ok)' : 'var(--adm-ink-muted)', marginTop: '2px' }}>
+                        {p.shipping_cost_per_kg > 0
+                          ? `Ongkir: ${formatRp(p.shipping_cost_per_kg)}/kg`
+                          : 'Ongkir belum diisi'}
+                      </div>
+                    </td>
                     <td data-label="Verifikasi">
                       {st === 'verified' ? (
                         <span className="status-badge status-tersedia">
@@ -1062,6 +1415,15 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
                       <button
                         type="button"
                         className="btn-icon"
+                        title="Buat & Kirim Tagihan WA"
+                        onClick={() => setInvoiceTarget(p)}
+                        style={{ color: '#22c55e', borderColor: 'rgba(34, 197, 94, 0.4)' }}
+                      >
+                        <i className="fab fa-whatsapp" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon"
                         title="Catat Transaksi Pembelian"
                         onClick={() => onOpenQuickTx(p)}
                         style={{ color: 'var(--adm-ok)' }}
@@ -1116,17 +1478,27 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
           onRefresh();
         }}
       />
+
+      <WaInvoiceModal
+        target={invoiceTarget}
+        onClose={() => setInvoiceTarget(null)}
+        onShippingSaved={() => {
+          onToast('Estimasi ongkir/kg disimpan ke data member!');
+          onRefresh();
+        }}
+      />
     </div>
   );
 }
 
 /* ─── TAB: TRANSAKSI HARIAN PESERTA ───────────────────────────────────────── */
 export function TransaksiAdminTab({ onOpenQuickTx, refreshTrigger, onAfterDelete, onToast }) {
-  const [preset, setPreset] = useState('month');
-  const [startDate, setStartDate] = useState(() => getMonthStart());
+  const [preset, setPreset] = useState('today');
+  const [startDate, setStartDate] = useState(() => getWibToday());
   const [endDate, setEndDate] = useState(() => getWibToday());
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [invoiceTarget, setInvoiceTarget] = useState(null);
 
   const loadTx = useCallback(async () => {
     setLoading(true);
@@ -1174,6 +1546,37 @@ export function TransaksiAdminTab({ onOpenQuickTx, refreshTrigger, onAfterDelete
 
   const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
   const totalFish = rows.reduce((s, r) => s + r.qty, 0);
+
+  // Kelompokkan transaksi per member agar selesai live lelang tinggal 1 klik Kirim Tagihan WA!
+  const groupedByMember = useMemo(() => {
+    const map = new Map();
+    for (const r of rows) {
+      if (!map.has(r.participant_id)) {
+        map.set(r.participant_id, {
+          id: r.participant_id,
+          name: r.participant_name,
+          whatsapp: r.whatsapp,
+          whatsapp_normalized: r.whatsapp_normalized,
+          city: r.city,
+          shipping_cost_per_kg: Number(r.shipping_cost_per_kg || 0),
+          deposit_balance: Number(r.deposit_balance || 0),
+          total_fish: 0,
+          total_amount: 0,
+          items: [],
+        });
+      }
+      const g = map.get(r.participant_id);
+      g.total_fish += Number(r.qty || 0);
+      g.total_amount += Number(r.amount || 0);
+      g.items.push({
+        fish_code: r.fish_code || r.notes || r.transaction_type,
+        qty: Number(r.qty || 1),
+        amount: Number(r.amount || 0),
+        notes: r.notes || '',
+      });
+    }
+    return Array.from(map.values()).sort((a, b) => b.total_amount - a.total_amount);
+  }, [rows]);
 
   return (
     <div className="tab-view">
@@ -1234,13 +1637,96 @@ export function TransaksiAdminTab({ onOpenQuickTx, refreshTrigger, onAfterDelete
         <span>Total Nominal: <strong style={{ color: 'var(--adm-ok)' }}>{formatRp(totalAmount)}</strong></span>
       </div>
 
+      {/* Rekap Tagihan Live per Member (Khusus Admin) */}
+      {groupedByMember.length > 0 && (
+        <div
+          style={{
+            marginBottom: '18px',
+            padding: '14px',
+            borderRadius: '12px',
+            background: 'var(--adm-surface)',
+            border: '1px solid var(--adm-rule-strong)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--adm-ink)' }}>
+                <i className="fab fa-whatsapp" style={{ color: '#22c55e', marginRight: '7px' }} />
+                Rekap Tagihan Live / Periode Ini ({groupedByMember.length} Pembeli)
+              </div>
+              <div style={{ fontSize: '11.5px', color: 'var(--adm-ink-muted)' }}>
+                Selesai live lelang? Klik <strong>Tagihan WA</strong> pada tiap pembeli untuk kirim rincian otomatis (kode ikan, harga, ongkir/kg, &amp; packing).
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '10px' }}>
+            {groupedByMember.map((g) => (
+              <div
+                key={g.id}
+                style={{
+                  padding: '11px 12px',
+                  borderRadius: '10px',
+                  background: 'var(--adm-bg-elevated)',
+                  border: '1px solid var(--adm-rule)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <strong style={{ fontSize: '13px', color: 'var(--adm-ink)' }}>{g.name}</strong>
+                    <span style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '12.5px', fontWeight: 700, color: 'var(--adm-ok)' }}>
+                      {formatRp(g.total_amount)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--adm-ink-muted)', marginTop: '2px' }}>
+                    {g.total_fish} ekor · {g.city || '-'} · Ongkir: {g.shipping_cost_per_kg > 0 ? `${formatRp(g.shipping_cost_per_kg)}/kg` : 'belum diisi'}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+                    {g.items.map((it, idx) => (
+                      <span
+                        key={idx}
+                        style={{
+                          fontSize: '10px',
+                          fontFamily: 'var(--font-mono), monospace',
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                          background: 'var(--adm-surface)',
+                          border: '1px solid var(--adm-rule)',
+                          color: 'var(--adm-ink-2)',
+                        }}
+                      >
+                        {it.fish_code} ({it.qty})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ width: '100%', padding: '7px 10px', fontSize: '12px', background: '#16a34a', color: '#ffffff', border: 'none' }}
+                  onClick={() => setInvoiceTarget(g)}
+                >
+                  <i className="fab fa-whatsapp" />
+                  <span>Kirim Tagihan WA</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="table-container">
         <table>
           <thead>
             <tr>
               <th>Tanggal</th>
               <th>Peserta / Pembeli</th>
-              <th>Jenis</th>
+              <th>Jenis &amp; Kode Ikan</th>
               <th>Qty</th>
               <th>Nominal</th>
               <th>Catatan</th>
@@ -1276,8 +1762,13 @@ export function TransaksiAdminTab({ onOpenQuickTx, refreshTrigger, onAfterDelete
                       {r.whatsapp} {r.social_username ? `· ${r.social_username}` : ''}
                     </div>
                   </td>
-                  <td data-label="Jenis">
+                  <td data-label="Jenis & Kode">
                     <span className="status-badge status-tersedia">{r.transaction_type}</span>
+                    {r.fish_code && (
+                      <div style={{ marginTop: '4px', fontFamily: 'var(--font-mono), monospace', fontSize: '11.5px', fontWeight: 700, color: 'var(--adm-ink)' }}>
+                        Kode: {r.fish_code}
+                      </div>
+                    )}
                   </td>
                   <td data-label="Qty" style={{ fontFamily: 'var(--font-mono), monospace', fontWeight: 700 }}>
                     {r.qty} ekor
@@ -1304,6 +1795,16 @@ export function TransaksiAdminTab({ onOpenQuickTx, refreshTrigger, onAfterDelete
           </tbody>
         </table>
       </div>
+
+      <WaInvoiceModal
+        target={invoiceTarget}
+        onClose={() => setInvoiceTarget(null)}
+        onShippingSaved={() => {
+          onToast('Estimasi ongkir/kg disimpan ke data member!');
+          loadTx();
+          onAfterDelete();
+        }}
+      />
     </div>
   );
 }

@@ -16,7 +16,14 @@ export async function GET(request) {
     const endDate = (searchParams.get('endDate') || '').trim();
 
     let sql = `
-      SELECT t.*, p.name AS participant_name, p.social_username, p.whatsapp, p.city
+      SELECT t.*,
+             p.name AS participant_name,
+             p.social_username,
+             p.whatsapp,
+             p.whatsapp_normalized,
+             p.city,
+             p.shipping_cost_per_kg,
+             p.deposit_balance
       FROM participant_transactions t
       JOIN participants p ON p.id = t.participant_id
       WHERE 1=1
@@ -37,8 +44,11 @@ export async function GET(request) {
     const rows = await query(sql, params);
     const items = rows.map((r) => ({
       ...r,
+      fish_code: r.fish_code || '',
       qty: Number(r.qty || 0),
       amount: Number(r.amount || 0),
+      shipping_cost_per_kg: Number(r.shipping_cost_per_kg || 0),
+      deposit_balance: Number(r.deposit_balance || 0),
     }));
 
     return NextResponse.json(items);
@@ -60,6 +70,7 @@ export async function POST(request) {
     const transaction_type = body.transaction_type === 'Pembelian Reguler' ? 'Pembelian Reguler' : 'Lelang';
     const qty = Math.max(1, parseInt(body.qty, 10) || 1);
     const amount = Number(body.amount);
+    const fish_code = String(body.fish_code || '').trim();
     const notes = String(body.notes || '').trim();
     const segmen = body.segmen === 'grosir' ? 'grosir' : 'showroom';
 
@@ -89,7 +100,8 @@ export async function POST(request) {
     const financeDateTime =
       transaction_date === todayWIB ? now : new Date(`${transaction_date}T12:00:00+07:00`);
     const depositNotePart = actualDeduct > 0 ? ` [Potong Deposit Rp ${actualDeduct.toLocaleString('id-ID')}]` : '';
-    const financeDesc = `[${transaction_type}] ${participant.name} (${qty} ekor)${notes ? ` - ${notes}` : ''}${depositNotePart}`;
+    const codePart = fish_code ? ` [${fish_code}]` : '';
+    const financeDesc = `[${transaction_type}] ${participant.name}${codePart} (${qty} ekor)${notes ? ` - ${notes}` : ''}${depositNotePart}`;
 
     const finResult = await execute(
       `INSERT INTO finance_keuangan (tanggal, pengeluaran, harga, pendapatan_kotor, keterangan, segmen)
@@ -101,9 +113,9 @@ export async function POST(request) {
     // 2. Simpan ke participant_transactions agar terakumulasi ke belanja peserta & Top Spender
     const txResult = await execute(
       `INSERT INTO participant_transactions
-       (participant_id, transaction_type, qty, amount, notes, transaction_date, finance_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [participant_id, transaction_type, qty, amount, notes || null, transaction_date, finance_id]
+       (participant_id, transaction_type, fish_code, qty, amount, notes, transaction_date, finance_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [participant_id, transaction_type, fish_code || null, qty, amount, notes || null, transaction_date, finance_id]
     );
 
     // 3. Jika potong deposit, kurangi saldo deposit peserta & catat di riwayat mutasi

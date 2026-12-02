@@ -49,6 +49,7 @@ export async function GET(request) {
       tiktok: r.tiktok || '',
       verification_status: r.verification_status || 'pending',
       deposit_balance: Number(r.deposit_balance || 0),
+      shipping_cost_per_kg: Number(r.shipping_cost_per_kg || 0),
       total_spent: Number(r.total_spent || 0),
       total_fish: Number(r.total_fish || 0),
       total_tx: Number(r.total_tx || 0),
@@ -75,6 +76,7 @@ export async function POST(request) {
     const tiktok = String(body.tiktok || '').trim();
     const whatsapp = String(body.whatsapp || '').trim();
     const city = String(body.city || '').trim();
+    const shipping_cost_per_kg = Math.max(0, Math.round(Number(body.shipping_cost_per_kg) || 0));
     const allowedStatus = ['pending', 'verified', 'rejected'];
     const verification_status = allowedStatus.includes(body.verification_status)
       ? body.verification_status
@@ -99,9 +101,9 @@ export async function POST(request) {
     if (id) {
       await execute(
         `UPDATE participants
-         SET name = ?, social_username = ?, instagram = ?, tiktok = ?, whatsapp = ?, whatsapp_normalized = ?, city = ?, verification_status = ?
+         SET name = ?, social_username = ?, instagram = ?, tiktok = ?, whatsapp = ?, whatsapp_normalized = ?, city = ?, shipping_cost_per_kg = ?, verification_status = ?
          WHERE id = ?`,
-        [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city, verification_status, id]
+        [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city, shipping_cost_per_kg, verification_status, id]
       );
       return NextResponse.json({ success: true, id });
     }
@@ -119,9 +121,9 @@ export async function POST(request) {
 
     const claim_code = generateClaimCode();
     const result = await execute(
-      `INSERT INTO participants (name, social_username, instagram, tiktok, whatsapp, whatsapp_normalized, city, verification_status, claim_code)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city, verification_status, claim_code]
+      `INSERT INTO participants (name, social_username, instagram, tiktok, whatsapp, whatsapp_normalized, city, shipping_cost_per_kg, verification_status, claim_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city, shipping_cost_per_kg, verification_status, claim_code]
     );
 
     return NextResponse.json({
@@ -134,6 +136,7 @@ export async function POST(request) {
         whatsapp,
         whatsapp_normalized,
         city,
+        shipping_cost_per_kg,
         verification_status,
         claim_code,
         total_spent: 0,
@@ -176,6 +179,15 @@ export async function PATCH(request) {
         [claim_code, id]
       );
       return NextResponse.json({ success: true, id, claim_code });
+    }
+
+    if (body.action === 'update_shipping') {
+      const shipping_cost_per_kg = Math.max(0, Math.round(Number(body.shipping_cost_per_kg) || 0));
+      await execute(
+        'UPDATE participants SET shipping_cost_per_kg = ? WHERE id = ?',
+        [shipping_cost_per_kg, id]
+      );
+      return NextResponse.json({ success: true, id, shipping_cost_per_kg });
     }
 
     const allowedStatus = ['pending', 'verified', 'rejected'];

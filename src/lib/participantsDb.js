@@ -122,6 +122,18 @@ export async function ensureParticipantTables() {
   await addColIfMissing('tiktok', 'VARCHAR(120) DEFAULT NULL');
   await addColIfMissing('deposit_balance', 'DECIMAL(15,0) NOT NULL DEFAULT 0');
   await addColIfMissing('claim_code', 'VARCHAR(20) DEFAULT NULL');
+  await addColIfMissing('shipping_cost_per_kg', 'DECIMAL(15,0) NOT NULL DEFAULT 0');
+
+  // Auto-migrate kolom tambahan pada participant_transactions
+  try {
+    const txCols = await query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'participant_transactions' AND COLUMN_NAME = 'fish_code'`
+    );
+    if (txCols.length === 0) {
+      await execute('ALTER TABLE participant_transactions ADD COLUMN fish_code VARCHAR(120) DEFAULT NULL');
+    }
+  } catch (_) {}
 
   tablesEnsured = true;
 }

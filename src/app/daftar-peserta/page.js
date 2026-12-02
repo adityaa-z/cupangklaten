@@ -198,10 +198,75 @@ export default function DaftarPesertaPage() {
           </div>
           <h1 className="dp-title">Anggota Member &amp; Deposit</h1>
           <p className="dp-subtitle">
-            Daftar sekali untuk ikut lelang dan belanja lebih cepat. Login dengan Google agar Anda dapat
-            melihat status verifikasi dan saldo deposit Anda sendiri secara pribadi.
+            Ikuti 4 langkah mudah di bawah ini untuk mendaftar sekali saja, ikut lelang lebih cepat, dan memantau saldo deposit Anda secara pribadi.
           </p>
         </section>
+
+        {/* ─── PANDUAN URUTAN 4 LANGKAH MUDAH ─────────────────────────── */}
+        {(() => {
+          const step1Done = authStatus === 'authenticated';
+          const step2Done = !!myMember;
+          const step3Done = Number(myMember?.deposit_balance || 0) >= 10000;
+          const step4Done = myMember?.verification_status === 'verified';
+          const steps = [
+            { num: 1, title: 'Login Google', desc: 'Masuk dengan akun Google agar data & saldo Anda aman.', done: step1Done },
+            { num: 2, title: 'Isi Form / Kode Klaim', desc: 'Isi Username, WA, & Alamat (atau masukkan Kode Klaim dari Admin).', done: step2Done },
+            { num: 3, title: 'Deposit QRIS Rp 10rb', desc: 'Scan QRIS di bawah (min. Rp 10.000) sebagai tanda keseriusan.', done: step3Done },
+            { num: 4, title: 'Kirim Bukti ke WA', desc: 'Kirim screenshot bukti TF ke WA Admin agar langsung aktif!', done: step4Done },
+          ];
+          return (
+            <section className="dp-card" aria-label="Urutan Cara Mendaftar">
+              <div style={{ marginBottom: '12px' }}>
+                <h2 className="dp-card-title" style={{ marginBottom: '2px' }}>
+                  <i className="fas fa-list-ol" style={{ fontSize: '0.95rem', color: 'var(--ed-ok, #34d399)' }} />
+                  <span>Cara Daftar &amp; Deposit (4 Langkah Mudah)</span>
+                </h2>
+                <p className="dp-card-desc">Ikuti urutan dari langkah 1 sampai 4 di bawah ini.</p>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+                {steps.map((s) => (
+                  <div
+                    key={s.num}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '10px',
+                      background: s.done ? 'rgba(52, 211, 153, 0.08)' : 'var(--ed-bg-elevated)',
+                      border: `1px solid ${s.done ? 'rgba(52, 211, 153, 0.35)' : 'var(--ed-rule)'}`,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '5px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '50%',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '11.5px',
+                          fontWeight: 800,
+                          fontFamily: 'var(--font-mono), monospace',
+                          background: s.done ? 'var(--ed-ok, #34d399)' : 'var(--ed-ink)',
+                          color: s.done ? '#0b1015' : 'var(--ed-bg)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {s.done ? <i className="fas fa-check" style={{ fontSize: '10px' }} /> : s.num}
+                      </span>
+                      <strong style={{ fontSize: '13px', color: 'var(--ed-ink)' }}>{s.title}</strong>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '11.5px', lineHeight: 1.5, color: 'var(--ed-ink-muted)' }}>
+                      {s.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* ─── KARTU MEMBER PRIBADI (TERHUBUNG KE LOGIN GOOGLE) ─────────── */}
         <section className="dp-card" aria-label="Status & Saldo Member Pribadi">
@@ -499,7 +564,7 @@ export default function DaftarPesertaPage() {
               <div>
                 <h2 className="dp-card-title">
                   <i className="fas fa-shield-alt" style={{ fontSize: '1rem', color: 'var(--ed-ok, #34d399)' }} />
-                  <span>Daftar atau Hubungkan Akun Member</span>
+                  <span>Langkah 1: Login Google untuk Mendaftar / Klaim Akun</span>
                 </h2>
                 <p className="dp-card-desc">
                   Demi keamanan saldo deposit dan mencegah data ganda atau pembajakan akun, pendaftaran Anggota Member wajib menggunakan akun Google Anda.
@@ -607,7 +672,7 @@ export default function DaftarPesertaPage() {
                   <div>
                     <h2 className="dp-card-title">
                       <i className="fas fa-user-plus" style={{ fontSize: '1rem' }} />
-                      <span>Form Pendaftaran Anggota Member</span>
+                      <span>Langkah 2: Isi Form Pendaftaran Member</span>
                     </h2>
                     <p className="dp-card-desc">
                       Buat username member beserta kontak IG, TikTok, dan WhatsApp (privat hanya untuk Admin). Langsung terkunci aman ke akun Google Anda.
@@ -732,7 +797,7 @@ export default function DaftarPesertaPage() {
             <div>
               <h2 className="dp-card-title">
                 <i className="fas fa-qrcode" style={{ fontSize: '1rem' }} />
-                <span>Deposit Anggota (Min. Rp 10.000)</span>
+                <span>Langkah 3 &amp; 4: Deposit via QRIS (Min. Rp 10.000) &amp; Kirim Bukti WA</span>
               </h2>
               <p className="dp-card-desc">
                 Sebagai tanda keseriusan ikut lelang. Saldo deposit utuh milik Anda &amp; otomatis bisa memotong total belanja saat menang lelang.
