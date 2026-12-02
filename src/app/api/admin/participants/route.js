@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query, execute } from '@/lib/db';
-import { ensureParticipantTables, normalizeWhatsapp, verifyAdminSession } from '@/lib/participantsDb';
+import { ensureParticipantTables, normalizeWhatsapp, verifyAdminSession, generateClaimCode } from '@/lib/participantsDb';
 
 export const dynamic = 'force-dynamic';
 
@@ -117,10 +117,11 @@ export async function POST(request) {
       );
     }
 
+    const claim_code = generateClaimCode();
     const result = await execute(
-      `INSERT INTO participants (name, social_username, instagram, tiktok, whatsapp, whatsapp_normalized, city, verification_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city, verification_status]
+      `INSERT INTO participants (name, social_username, instagram, tiktok, whatsapp, whatsapp_normalized, city, verification_status, claim_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [name, socialSummary || null, instagram || null, tiktok || null, whatsapp, whatsapp_normalized, city, verification_status, claim_code]
     );
 
     return NextResponse.json({
@@ -134,6 +135,7 @@ export async function POST(request) {
         whatsapp_normalized,
         city,
         verification_status,
+        claim_code,
         total_spent: 0,
         total_fish: 0,
         total_tx: 0,
@@ -154,11 +156,33 @@ export async function PATCH(request) {
 
     const body = await request.json();
     const id = Number(body.id);
+    if (!id) {
+      return NextResponse.json({ error: 'ID tidak valid.' }, { status: 400 });
+    }
+
+    if (body.action === 'regenerate_claim_code') {
+      const claim_code = generateClaimCode();
+      await execute(
+        'UPDATE participants SET claim_code = ? WHERE id = ? AND user_email IS NULL',
+        [claim_code, id]
+      );
+      return NextResponse.json({ success: true, id, claim_code });
+    }
+
+    if (body.action === 'unlink_google') {
+      const claim_code = generateClaimCode();
+      await execute(
+        'UPDATE participants SET user_id = NULL, user_email = NULL, claim_code = ? WHERE id = ?',
+        [claim_code, id]
+      );
+      return NextResponse.json({ success: true, id, claim_code });
+    }
+
     const allowedStatus = ['pending', 'verified', 'rejected'];
     const verification_status = body.verification_status;
 
-    if (!id || !allowedStatus.includes(verification_status)) {
-      return NextResponse.json({ error: 'ID atau status verifikasi tidak valid.' }, { status: 400 });
+    if (!allowedStatus.includes(verification_status)) {
+      return NextResponse.json({ error: 'Status verifikasi tidak valid.' }, { status: 400 });
     }
 
     await execute(

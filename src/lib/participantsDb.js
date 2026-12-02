@@ -1,6 +1,18 @@
+import crypto from 'crypto';
 import { query, execute } from '@/lib/db';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
+
+const CLAIM_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // 31 karakter aman (tanpa 0/O/1/I/L)
+
+export function generateClaimCode() {
+  const bytes = crypto.randomBytes(6);
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += CLAIM_ALPHABET[bytes[i] % CLAIM_ALPHABET.length];
+  }
+  return `CK-${code}`;
+}
 
 let tablesEnsured = false;
 
@@ -109,6 +121,7 @@ export async function ensureParticipantTables() {
   await addColIfMissing('instagram', 'VARCHAR(120) DEFAULT NULL');
   await addColIfMissing('tiktok', 'VARCHAR(120) DEFAULT NULL');
   await addColIfMissing('deposit_balance', 'DECIMAL(15,0) NOT NULL DEFAULT 0');
+  await addColIfMissing('claim_code', 'VARCHAR(20) DEFAULT NULL');
 
   tablesEnsured = true;
 }

@@ -32,19 +32,11 @@ export default function DaftarPesertaPage() {
   // Modal zoom QRIS
   const [zoomQris, setZoomQris] = useState(false);
 
-  // Penanda lokal anti daftar ganda (untuk user yang belum login Google tapi sudah berhasil daftar di perangkat ini)
-  const [localRegistered, setLocalRegistered] = useState(null);
-  const [showFormAnyway, setShowFormAnyway] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('ck_registered_member_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.name) setLocalRegistered(parsed);
-      }
-    } catch (_) {}
-  }, []);
+  // Mode tab pendaftaran untuk user login yang belum terdaftar: 'register' | 'claim'
+  const [authFormTab, setAuthFormTab] = useState('register');
+  const [claimForm, setClaimForm] = useState({ whatsapp: '', claim_code: '' });
+  const [claiming, setClaiming] = useState(false);
+  const [claimState, setClaimState] = useState(null);
 
   // Cek Status Pendaftaran Publik
   const [searchQuery, setSearchQuery] = useState('');
@@ -136,16 +128,10 @@ export default function DaftarPesertaPage() {
           type: 'duplicate',
           message: data.error,
           participant: data.participant,
+          needsClaimCode: !!data.needsClaimCode,
         });
-        if (data.participant?.name) {
-          const rec = {
-            name: data.participant.name,
-            verification_status: data.participant.verification_status || 'pending',
-            registeredAt: new Date().toISOString(),
-          };
-          setLocalRegistered(rec);
-          setShowFormAnyway(false);
-          try { localStorage.setItem('ck_registered_member_v1', JSON.stringify(rec)); } catch (_) {}
+        if (data.needsClaimCode) {
+          setClaimForm((prev) => ({ ...prev, whatsapp: form.whatsapp }));
         }
         return;
       }
@@ -155,21 +141,9 @@ export default function DaftarPesertaPage() {
       }
       setSubmitState({
         type: 'success',
-        message: data.linkedExisting
-          ? 'Akun Google kamu berhasil dihubungkan ke data Anggota Member yang sudah terdaftar!'
-          : 'Pendaftaran berhasil! Silakan lakukan deposit minimal Rp 10.000 via QRIS di bawah lalu kirim bukti TF ke WhatsApp Admin untuk verifikasi.',
+        message: 'Pendaftaran berhasil! Silakan lakukan deposit minimal Rp 10.000 via QRIS di bawah lalu kirim bukti TF ke WhatsApp Admin untuk verifikasi.',
         participant: data.participant,
       });
-      if (data.participant?.name) {
-        const rec = {
-          name: data.participant.name,
-          verification_status: data.participant.verification_status || 'pending',
-          registeredAt: new Date().toISOString(),
-        };
-        setLocalRegistered(rec);
-        setShowFormAnyway(false);
-        try { localStorage.setItem('ck_registered_member_v1', JSON.stringify(rec)); } catch (_) {}
-      }
       setForm({ name: '', whatsapp: '', instagram: '', tiktok: '', city: '' });
       if (authStatus === 'authenticated') {
         fetchMyMember();
@@ -181,8 +155,33 @@ export default function DaftarPesertaPage() {
     }
   };
 
+  const handleClaimAccount = async (e) => {
+    e.preventDefault();
+    setClaiming(true);
+    setClaimState(null);
+    try {
+      const res = await fetch('/api/participants/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(claimForm),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setClaimState({ type: 'error', message: data.error || 'Gagal menghubungkan akun.' });
+        return;
+      }
+      setClaimState({ type: 'success', message: data.message });
+      setClaimForm({ whatsapp: '', claim_code: '' });
+      fetchMyMember();
+    } catch {
+      setClaimState({ type: 'error', message: 'Terjadi gangguan jaringan. Coba lagi.' });
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   const activeUsernameForWa =
-    myMember?.name || localRegistered?.name || submitState?.participant?.name || form.name || '[Username Saya]';
+    myMember?.name || submitState?.participant?.name || form.name || '[Username Saya]';
   const waDepositUrl = `https://wa.me/628992020444?text=${encodeURIComponent(
     `Halo Admin cans.betta x cupangklaten, saya ingin mengirim bukti transfer Deposit Anggota Member (min. Rp 10.000).\n\nUsername: ${activeUsernameForWa}\nNominal Deposit: Rp `
   )}`;
@@ -340,17 +339,34 @@ export default function DaftarPesertaPage() {
                     Hai kawan, Anda belum mendaftar Anggota Member!
                   </div>
                   <p style={{ margin: '5px 0 0', fontSize: '12.5px', color: 'var(--ed-ink-2)', lineHeight: 1.55 }}>
-                    Isi form pendaftaran di bawah ini agar status &amp; saldo deposit tampil otomatis di sini. Jika sebelumnya sudah pernah daftar tanpa login atau didaftarkan Admin, masukkan <strong>Nomor WhatsApp yang sama</strong> agar akun langsung terhubung tanpa data dobel.
+                    Isi form pendaftaran di bawah ini agar status &amp; saldo deposit tampil otomatis. Jika sebelumnya sudah didaftarkan oleh Admin, pilih tab <strong>Hubungkan via Kode Klaim</strong> menggunakan kode rahasia dari WA Admin.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="dp-btn dp-btn-primary"
-                  style={{ padding: '8px 14px', fontSize: '12px' }}
-                  onClick={() => formRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                >
-                  Daftar Sekarang ↓
-                </button>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="dp-btn dp-btn-primary"
+                    style={{ padding: '8px 14px', fontSize: '12px' }}
+                    onClick={() => {
+                      setAuthFormTab('register');
+                      formRef.current?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  >
+                    Daftar Baru ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="dp-btn dp-btn-outline"
+                    style={{ padding: '8px 14px', fontSize: '12px' }}
+                    onClick={() => {
+                      setAuthFormTab('claim');
+                      formRef.current?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  >
+                    <i className="fas fa-key" />
+                    <span>Punya Kode Klaim Admin</span>
+                  </button>
+                </div>
               </div>
             )
           ) : (
@@ -476,95 +492,160 @@ export default function DaftarPesertaPage() {
           </p>
         </section>
 
-        {/* ─── BAGIAN 2: FORM PENDAFTARAN MEMBER / PENANDA SUDAH TERDAFTAR ── */}
-        {!myMember && localRegistered && !showFormAnyway ? (
-          <section ref={formRef} className="dp-card" aria-label="Status Sudah Terdaftar">
-            <div className="dp-status-box found" style={{ marginTop: 0 }}>
-              <span className="dp-status-badge ok">
-                <i className="fas fa-check-circle" />
-                <span>Akun Anda Sudah Terdaftar</span>
-              </span>
-              <h2 className="dp-card-title" style={{ margin: '6px 0 6px' }}>
-                Username: {localRegistered.name}
-              </h2>
-              <p style={{ margin: '0 0 14px', fontSize: '13px', color: 'var(--ed-ink-2)', lineHeight: 1.6 }}>
-                {submitState?.message ||
-                  'Data pendaftaran Anda sudah tersimpan di sistem. Anda tidak perlu mengisi form lagi agar data tidak dobel. Lanjutkan deposit minimal Rp 10.000 via QRIS di bawah atau login Google untuk memantau saldo Anda.'}
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  className="dp-btn dp-btn-primary"
-                  style={{ padding: '9px 14px', fontSize: '12.5px' }}
-                  onClick={() => qrisRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                >
-                  <i className="fas fa-qrcode" />
-                  <span>Lanjut Deposit QRIS ↓</span>
-                </button>
-                {authStatus !== 'authenticated' && (
-                  <button
-                    type="button"
-                    className="dp-btn dp-btn-outline"
-                    style={{ padding: '9px 14px', fontSize: '12.5px' }}
-                    onClick={() => signIn('google', { callbackUrl: '/daftar-peserta' })}
-                  >
-                    <i className="fab fa-google" />
-                    <span>Hubungkan Akun Google</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowFormAnyway(true)}
-                  style={{
-                    marginLeft: 'auto',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--ed-ink-muted)',
-                    fontSize: '11.5px',
-                    textDecoration: 'underline',
-                    cursor: 'pointer',
-                    padding: '4px 6px',
-                  }}
-                >
-                  Daftarkan akun lain?
-                </button>
-              </div>
-            </div>
-          </section>
-        ) : !myMember ? (
-          <section ref={formRef} className="dp-card" aria-label="Form Pendaftaran Member">
+        {/* ─── BAGIAN 2: FORM PENDAFTARAN MEMBER / KLAIM KODE (WAJIB LOGIN GOOGLE) ── */}
+        {!myMember && authStatus !== 'authenticated' ? (
+          <section ref={formRef} className="dp-card" aria-label="Login untuk Mendaftar Member">
             <div className="dp-card-head">
               <div>
                 <h2 className="dp-card-title">
-                  <i className="fas fa-user-plus" style={{ fontSize: '1rem' }} />
-                  <span>Form Pendaftaran Anggota Member</span>
+                  <i className="fas fa-shield-alt" style={{ fontSize: '1rem', color: 'var(--ed-ok, #34d399)' }} />
+                  <span>Daftar atau Hubungkan Akun Member</span>
                 </h2>
                 <p className="dp-card-desc">
-                  Buat username member beserta kontak IG, TikTok, dan WhatsApp (privat hanya untuk Admin).
+                  Demi keamanan saldo deposit dan mencegah data ganda atau pembajakan akun, pendaftaran Anggota Member wajib menggunakan akun Google Anda.
                 </p>
               </div>
             </div>
-
-            {submitState && (
-              <div
-                className={`dp-status-box ${submitState.type === 'success' || submitState.type === 'duplicate' ? 'found' : 'not-found'}`}
-                style={{ marginTop: 0, marginBottom: '18px' }}
+            <button
+              type="button"
+              className="dp-btn dp-btn-primary"
+              style={{ width: '100%', padding: '13px 18px' }}
+              onClick={() => signIn('google', { callbackUrl: '/daftar-peserta' })}
+            >
+              <i className="fab fa-google" />
+              <span>Login dengan Google untuk Daftar / Klaim Akun</span>
+            </button>
+          </section>
+        ) : !myMember ? (
+          <section ref={formRef} className="dp-card" aria-label="Form Pendaftaran atau Klaim Member">
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
+              <button
+                type="button"
+                className={`dp-btn ${authFormTab === 'register' ? 'dp-btn-primary' : 'dp-btn-outline'}`}
+                style={{ flex: '1 1 180px', padding: '10px 14px', fontSize: '12.5px' }}
+                onClick={() => setAuthFormTab('register')}
               >
-                <span className={`dp-status-badge ${submitState.type === 'success' ? 'ok' : 'warn'}`}>
-                  <i className={submitState.type === 'success' ? 'fas fa-check-circle' : 'fas fa-info-circle'} />
-                  <span>
-                    {submitState.type === 'success'
-                      ? 'Pendaftaran Berhasil'
-                      : submitState.type === 'duplicate'
-                        ? 'Nomor WA Sudah Terdaftar'
-                        : 'Periksa Data'}
-                  </span>
-                </span>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--ed-ink-2)' }}>{submitState.message}</p>
-              </div>
-            )}
+                <i className="fas fa-user-plus" />
+                <span>Daftar Member Baru</span>
+              </button>
+              <button
+                type="button"
+                className={`dp-btn ${authFormTab === 'claim' ? 'dp-btn-primary' : 'dp-btn-outline'}`}
+                style={{ flex: '1 1 180px', padding: '10px 14px', fontSize: '12.5px' }}
+                onClick={() => setAuthFormTab('claim')}
+              >
+                <i className="fas fa-key" />
+                <span>Hubungkan via Kode Klaim Admin</span>
+              </button>
+            </div>
 
-            <form onSubmit={handleRegister} className="dp-form-grid">
+            {authFormTab === 'claim' ? (
+              <>
+                <div className="dp-card-head" style={{ marginBottom: '14px' }}>
+                  <div>
+                    <h2 className="dp-card-title">
+                      <i className="fas fa-key" style={{ fontSize: '1rem', color: '#fbbf24' }} />
+                      <span>Hubungkan Akun yang Didaftarkan Admin</span>
+                    </h2>
+                    <p className="dp-card-desc">
+                      Masukkan Nomor WhatsApp dan <strong>Kode Klaim rahasia</strong> (contoh: <code>CK-7K4M9P</code>) yang dikirim Admin ke WhatsApp Anda. Kode hanya berlaku 1 kali.
+                    </p>
+                  </div>
+                </div>
+
+                {claimState && (
+                  <div
+                    className={`dp-status-box ${claimState.type === 'success' ? 'found' : 'not-found'}`}
+                    style={{ marginTop: 0, marginBottom: '16px' }}
+                  >
+                    <p style={{ margin: 0, fontSize: '13px', color: 'var(--ed-ink-2)' }}>{claimState.message}</p>
+                  </div>
+                )}
+
+                <form onSubmit={handleClaimAccount} className="dp-form-grid">
+                  <div>
+                    <label className="dp-label" htmlFor="claim-wa">Nomor WhatsApp Terdaftar *</label>
+                    <input
+                      id="claim-wa"
+                      type="tel"
+                      className="dp-input"
+                      placeholder="Contoh: 08992020444"
+                      value={claimForm.whatsapp}
+                      onChange={(e) => setClaimForm({ ...claimForm, whatsapp: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="dp-label" htmlFor="claim-code">Kode Klaim Rahasia dari WA Admin *</label>
+                    <input
+                      id="claim-code"
+                      type="text"
+                      className="dp-input"
+                      style={{ fontFamily: 'var(--font-mono), monospace', textTransform: 'uppercase', letterSpacing: '0.08em' }}
+                      placeholder="Contoh: CK-7K4M9P"
+                      value={claimForm.claim_code}
+                      onChange={(e) => setClaimForm({ ...claimForm, claim_code: e.target.value.toUpperCase() })}
+                      required
+                    />
+                  </div>
+                  <div className="dp-field-full" style={{ marginTop: '4px' }}>
+                    <button
+                      type="submit"
+                      className="dp-btn dp-btn-primary"
+                      style={{ width: '100%', padding: '13px 18px' }}
+                      disabled={claiming}
+                    >
+                      <i className={claiming ? 'fas fa-spinner fa-spin' : 'fas fa-link'} />
+                      <span>{claiming ? 'Memverifikasi Kode...' : 'Hubungkan ke Akun Google Saya'}</span>
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
+                <div className="dp-card-head">
+                  <div>
+                    <h2 className="dp-card-title">
+                      <i className="fas fa-user-plus" style={{ fontSize: '1rem' }} />
+                      <span>Form Pendaftaran Anggota Member</span>
+                    </h2>
+                    <p className="dp-card-desc">
+                      Buat username member beserta kontak IG, TikTok, dan WhatsApp (privat hanya untuk Admin). Langsung terkunci aman ke akun Google Anda.
+                    </p>
+                  </div>
+                </div>
+
+                {submitState && (
+                  <div
+                    className={`dp-status-box ${submitState.type === 'success' ? 'found' : 'not-found'}`}
+                    style={{ marginTop: 0, marginBottom: '18px' }}
+                  >
+                    <span className={`dp-status-badge ${submitState.type === 'success' ? 'ok' : 'warn'}`}>
+                      <i className={submitState.type === 'success' ? 'fas fa-check-circle' : 'fas fa-info-circle'} />
+                      <span>
+                        {submitState.type === 'success'
+                          ? 'Pendaftaran Berhasil'
+                          : submitState.type === 'duplicate'
+                            ? 'Nomor WA Sudah Terdaftar'
+                            : 'Periksa Data'}
+                      </span>
+                    </span>
+                    <p style={{ margin: '0 0 8px', fontSize: '13px', color: 'var(--ed-ink-2)' }}>{submitState.message}</p>
+                    {submitState.needsClaimCode && (
+                      <button
+                        type="button"
+                        className="dp-btn dp-btn-primary"
+                        style={{ padding: '7px 12px', fontSize: '12px' }}
+                        onClick={() => setAuthFormTab('claim')}
+                      >
+                        <i className="fas fa-key" />
+                        <span>Masukkan Kode Klaim dari Admin →</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <form onSubmit={handleRegister} className="dp-form-grid">
               <div>
                 <label className="dp-label" htmlFor="dp-name">Nama / Username Member *</label>
                 <input
@@ -639,7 +720,9 @@ export default function DaftarPesertaPage() {
                   <span>{submitting ? 'Menyimpan Pendaftaran...' : 'Daftar Anggota Member'}</span>
                 </button>
               </div>
-            </form>
+                </form>
+              </>
+            )}
           </section>
         ) : null}
 

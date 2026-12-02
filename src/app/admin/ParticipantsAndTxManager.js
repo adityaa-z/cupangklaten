@@ -788,6 +788,26 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
     }
   };
 
+  const handleClaimAction = async (p, action) => {
+    if (action === 'unlink_google') {
+      if (!confirm(`Putuskan tautan akun Google dari "${p.name}" dan buat Kode Klaim baru?`)) return;
+    }
+    const res = await fetch('/api/admin/participants/', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: p.id, action }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      onToast(
+        action === 'unlink_google'
+          ? `Tautan Google diputus. Kode Klaim baru: ${data.claim_code}`
+          : `Kode Klaim baru dibuat: ${data.claim_code}`
+      );
+      onRefresh();
+    }
+  };
+
   return (
     <div className="tab-view">
       <div className="dashboard-controls">
@@ -883,6 +903,57 @@ export function PesertaAdminTab({ participants, onRefresh, onToast, onOpenQuickT
                   <tr key={p.id}>
                     <td data-label="Username">
                       <div style={{ fontWeight: 700 }}>{p.name}</div>
+                      {p.user_email ? (
+                        <div style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '10.5px', color: 'var(--adm-ok)', fontWeight: 600 }} title={p.user_email}>
+                            <i className="fab fa-google" style={{ marginRight: '4px' }} />
+                            Terhubung Google
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleClaimAction(p, 'unlink_google')}
+                            style={{ padding: '1px 6px', fontSize: '10px', borderRadius: '4px', border: '1px solid var(--adm-rule-strong)', background: 'transparent', color: 'var(--adm-ink-muted)', cursor: 'pointer' }}
+                            title="Putuskan tautan Google & buat Kode Klaim baru"
+                          >
+                            Putus
+                          </button>
+                        </div>
+                      ) : p.claim_code ? (
+                        <div style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                          <span style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '10.5px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(251, 191, 36, 0.14)', color: 'var(--adm-warn)', fontWeight: 700 }}>
+                            {p.claim_code}
+                          </span>
+                          <a
+                            href={`https://wa.me/${p.whatsapp_normalized || p.whatsapp}?text=${encodeURIComponent(
+                              `Halo kak ${p.name}, akun Anggota Member cans.betta x cupangklaten Anda sudah didaftarkan Admin.\n\nUntuk menghubungkan akun Google & melihat saldo deposit/transaksi Anda:\n1. Buka https://www.cupangklaten.my.id/daftar-peserta\n2. Login dengan Google\n3. Pilih menu "Hubungkan Akun via Kode Klaim"\n4. Masukkan No. WA Anda & Kode Klaim rahasia ini:\n\nKode Klaim: ${p.claim_code}\n\n(Kode ini rahasia & hanya bisa dipakai 1 kali)`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ padding: '2px 7px', fontSize: '10px', borderRadius: '4px', background: '#16a34a', color: '#ffffff', textDecoration: 'none', fontWeight: 600 }}
+                            title="Kirim Kode Klaim ke WA pemilik akun"
+                          >
+                            <i className="fab fa-whatsapp" style={{ marginRight: '3px' }} />Kirim Kode
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleClaimAction(p, 'regenerate_claim_code')}
+                            style={{ padding: '1px 5px', fontSize: '10px', borderRadius: '4px', border: '1px solid var(--adm-rule-strong)', background: 'transparent', color: 'var(--adm-ink-muted)', cursor: 'pointer' }}
+                            title="Buat ulang Kode Klaim baru"
+                          >
+                            <i className="fas fa-sync-alt" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ marginTop: '4px' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleClaimAction(p, 'regenerate_claim_code')}
+                            style={{ padding: '2px 7px', fontSize: '10px', borderRadius: '4px', border: '1px solid var(--adm-rule-strong)', background: 'transparent', color: 'var(--adm-warn)', cursor: 'pointer', fontWeight: 600 }}
+                          >
+                            <i className="fas fa-key" style={{ marginRight: '4px' }} />Buat Kode Klaim
+                          </button>
+                        </div>
+                      )}
                     </td>
                     <td data-label="IG & TikTok" style={{ fontSize: '12px' }}>
                       {igHandle || ttHandle ? (

@@ -54,13 +54,19 @@ export async function GET(request) {
   }
 }
 
-// POST /api/participants -> Daftar anggota member (otomatis terhubung ke akun Google jika sedang login)
+// POST /api/participants -> Daftar anggota member (WAJIB login Google agar aman & terkunci ke pemilik asli)
 export async function POST(request) {
   try {
     await ensureParticipantTables();
     const session = await getServerSession(authOptions);
-    const userId = session?.user?.id ? Number(session.user.id) : null;
-    const userEmail = session?.user?.email || null;
+    if (!session || !session.user || !session.user.email) {
+      return NextResponse.json(
+        { error: 'Silakan login dengan akun Google terlebih dahulu sebelum mendaftar Anggota Member.' },
+        { status: 401 }
+      );
+    }
+    const userId = session.user.id ? Number(session.user.id) : null;
+    const userEmail = session.user.email;
 
     const body = await request.json();
 
@@ -120,28 +126,13 @@ export async function POST(request) {
 
     if (existing.length > 0) {
       const ex = existing[0];
-      // Jika nomor WA sudah terdaftar tapi belum terhubung ke akun Google, dan user saat ini login Google, hubungkan otomatis!
-      if (userId && userEmail && !ex.user_email) {
-        await execute(
-          'UPDATE participants SET user_id = ?, user_email = ? WHERE id = ?',
-          [userId, userEmail, ex.id]
-        );
-        return NextResponse.json({
-          success: true,
-          linkedExisting: true,
-          participant: {
-            id: ex.id,
-            name: ex.name,
-            verification_status: ex.verification_status || 'pending',
-            has_deposit: Number(ex.deposit_balance || 0) >= 10000,
-          },
-        });
-      }
-
       return NextResponse.json(
         {
-          error: 'Nomor WhatsApp ini sudah terdaftar sebelumnya. Anda tidak perlu mendaftar ulang.',
+          error: !ex.user_email
+            ? 'Nomor WhatsApp ini sudah didaftarkan Admin. Gunakan menu "Hubungkan Akun via Kode Klaim" dengan kode rahasia dari WA Admin.'
+            : 'Nomor WhatsApp ini sudah terdaftar sebelumnya. Anda tidak perlu mendaftar ulang.',
           alreadyRegistered: true,
+          needsClaimCode: !ex.user_email,
           participant: {
             id: ex.id,
             name: ex.name,
