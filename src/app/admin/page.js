@@ -610,7 +610,6 @@ export default function AdminPage() {
         'Galeri Hero': heroGallery.length,
         'Peserta': participants.length,
         'FAQ': faqs.length,
-        'Ulasan': reviews.length,
         'Blog': articles.length,
     };
 
@@ -625,10 +624,10 @@ export default function AdminPage() {
                     </div>
                 </div>
                 <div className="sidebar-nav">
-                    {['Produk', 'Prestasi', 'Galeri Hero', 'Peserta', 'Transaksi', 'Top Spender', 'Lelang', 'Member', 'Pesanan', 'Promo', 'FAQ', 'Statistik', 'Ulasan', 'Blog'].map(tab => (
+                    {['Produk', 'Prestasi', 'Galeri Hero', 'Peserta', 'Transaksi', 'Top Spender', 'Member', 'Promo', 'FAQ', 'Statistik', 'Blog'].map(tab => (
                         <div key={tab} className={`nav-item ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}>
                             <span className="nav-item-left">
-                                <i className={`fas fa-${tab === 'Produk' ? 'box' : tab === 'Prestasi' ? 'trophy' : tab === 'Galeri Hero' ? 'images' : tab === 'Peserta' ? 'id-card' : tab === 'Transaksi' ? 'receipt' : tab === 'Top Spender' ? 'crown' : tab === 'Lelang' ? 'gavel' : tab === 'Member' ? 'users' : tab === 'Pesanan' ? 'shopping-cart' : tab === 'Promo' ? 'bullhorn' : tab === 'FAQ' ? 'question-circle' : tab === 'Statistik' ? 'chart-line' : tab === 'Ulasan' ? 'star' : 'newspaper'}`}></i>
+                                <i className={`fas fa-${tab === 'Produk' ? 'box' : tab === 'Prestasi' ? 'trophy' : tab === 'Galeri Hero' ? 'images' : tab === 'Peserta' ? 'id-card' : tab === 'Transaksi' ? 'receipt' : tab === 'Top Spender' ? 'crown' : tab === 'Member' ? 'users' : tab === 'Promo' ? 'bullhorn' : tab === 'FAQ' ? 'question-circle' : tab === 'Statistik' ? 'chart-line' : 'newspaper'}`}></i>
                                 <span>{tab}</span>
                             </span>
                             {tabCounts[tab] !== undefined && (
