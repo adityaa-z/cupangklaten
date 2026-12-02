@@ -424,9 +424,9 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
   const autoKg = Math.max(1, Math.ceil(totalFish / 4));
   const autoPacking = autoKg * 5000;
   const subtotalFish = items.reduce((s, it) => s + (Number(it.amount) || 0), 0);
-  const ongkirRate = Math.max(0, Number(ongkirPerKg) || 0);
   const kg = autoPackWeight ? autoKg : Math.max(0, Number(weightKg) || 0);
-  const totalOngkir = Math.round(ongkirRate * kg);
+  // Ongkir TIDAK dikali otomatis: untuk 1 kg pakai tarif 1 kg tersimpan, untuk >1 kg admin isi manual sesuai aplikasi jasa kirim
+  const totalOngkir = Math.max(0, Math.round(Number(ongkirPerKg) || 0));
   const packing = autoPackWeight ? autoPacking : Math.max(0, Number(packingCost) || 0);
   const availableDeposit = Number(target.deposit_balance || 0);
   const grossTotal = subtotalFish + totalOngkir + packing;
@@ -449,8 +449,8 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
     '',
     `• Total Ikan : *${totalFish} ekor*`,
     `• Subtotal Ikan : *${formatRp(subtotalFish)}*`,
-    `• Ongkir (${kg} kg × ${formatRp(ongkirRate)}) : *${formatRp(totalOngkir)}*`,
-    `• Biaya Packing : *${formatRp(packing)}*`,
+    `• Ongkir (${kg} kg) : *${formatRp(totalOngkir)}*`,
+    `• Biaya Packing (${kg} kg) : *${formatRp(packing)}*`,
     ...(depositUsed > 0 ? [`• Potong Saldo Deposit : *-${formatRp(depositUsed)}*`] : []),
     '━━━━━━━━━━━━━━━━━━',
     `*TOTAL TAGIHAN : ${formatRp(grandTotal)}*`,
@@ -464,16 +464,17 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
   const waHref = `https://wa.me/${waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits}?text=${encodeURIComponent(waMessage)}`;
 
   const persistShippingIfChanged = async () => {
-    if (!saveShipping || !target.id) return;
-    if (ongkirRate === Number(target.shipping_cost_per_kg || 0)) return;
+    // Hanya simpan ke tarif 1 kg member jika berat saat ini 1 kg (agar ongkir 2kg/3kg tidak menimpa tarif 1kg)
+    if (!saveShipping || !target.id || kg !== 1) return;
+    if (totalOngkir === Number(target.shipping_cost_per_kg || 0)) return;
     setSavingShip(true);
     try {
       await fetch('/api/admin/participants/', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: target.id, action: 'update_shipping', shipping_cost_per_kg: ongkirRate }),
+        body: JSON.stringify({ id: target.id, action: 'update_shipping', shipping_cost_per_kg: totalOngkir }),
       });
-      if (onShippingSaved) onShippingSaved(ongkirRate);
+      if (onShippingSaved) onShippingSaved(totalOngkir);
     } catch (_) {}
     finally { setSavingShip(false); }
   };
@@ -588,7 +589,7 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
           {/* Ongkir, Berat, Packing */}
           <div className="form-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
             <div className="form-group">
-              <label>Ongkir / kg (Rp)</label>
+              <label>{kg > 1 ? `Total Ongkir ${kg} kg (Rp)` : 'Ongkir 1 kg (Rp)'}</label>
               <input
                 type="number"
                 min="0"
@@ -631,6 +632,13 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
             </div>
           </div>
 
+          {kg > 1 && (
+            <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(251, 191, 36, 0.12)', border: '1px solid rgba(251, 191, 36, 0.35)', color: 'var(--adm-warn)', fontSize: '11.5px', marginBottom: '10px' }}>
+              <i className="fas fa-info-circle" style={{ marginRight: '6px' }} />
+              Berat <strong>{kg} kg</strong> (&gt; 1 kg): ongkir tidak dikali otomatis. Silakan cek tarif {kg} kg di aplikasi jasa kirim lalu masukkan totalnya di kolom <strong>Total Ongkir {kg} kg</strong> (tarif 1 kg tersimpan member tetap aman).
+            </div>
+          )}
+
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '12px', fontSize: '12px' }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
               <input
@@ -648,15 +656,17 @@ function WaInvoiceModal({ target, onClose, onShippingSaved }) {
               />
               <span>Auto Berat &amp; Packing (1–4 ekor = 1kg/5rb, 5–8 = 2kg/10rb, 9–12 = 3kg/15rb)</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
-              <input
-                type="checkbox"
-                checked={saveShipping}
-                onChange={(e) => setSaveShipping(e.target.checked)}
-                style={{ width: 'auto' }}
-              />
-              <span>Simpan ongkir/kg ini ke data {target.name}</span>
-            </label>
+            {kg === 1 && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={saveShipping}
+                  onChange={(e) => setSaveShipping(e.target.checked)}
+                  style={{ width: 'auto' }}
+                />
+                <span>Simpan tarif ongkir 1 kg ini ke data {target.name}</span>
+              </label>
+            )}
             {availableDeposit > 0 && (
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
                 <input
