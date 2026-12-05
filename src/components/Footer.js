@@ -1,8 +1,12 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
+import { useSiteSettings } from '@/lib/useSiteSettings';
 import '@/app/homepage.css';
 
 const Footer = () => {
+  const { settings } = useSiteSettings();
   return (
     <footer className="ed-footer">
       {/* Subtle Aquatic Ripple Line */}
@@ -124,10 +128,12 @@ const Footer = () => {
                 <i className="fas fa-fish" />
                 <span>Informasi Stok &amp; Harga</span>
               </Link>
-              <Link href="/daftar-peserta" className="ed-footer-link">
-                <i className="fas fa-id-card" />
-                <span>Anggota Member</span>
-              </Link>
+              {settings.show_member_page && (
+                <Link href="/daftar-peserta" className="ed-footer-link">
+                  <i className="fas fa-id-card" />
+                  <span>Anggota Member</span>
+                </Link>
+              )}
               <Link href="/game" className="ed-footer-link">
                 <i className="fas fa-gamepad" />
                 <span>Mini-Game Arena</span>

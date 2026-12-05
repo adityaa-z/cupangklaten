@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSession, signIn } from 'next-auth/react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useSiteSettings } from '@/lib/useSiteSettings';
 import '@/app/homepage.css';
 import './daftar-peserta.css';
 
@@ -22,6 +23,7 @@ function renderVerificationLabel(status) {
 
 export default function DaftarPesertaPage() {
   const { data: session, status: authStatus } = useSession();
+  const { settings: siteSettings, loaded: settingsLoaded } = useSiteSettings();
 
   // Data member pribadi (khusus jika user login Google/Email)
   const [myMember, setMyMember] = useState(null);
@@ -185,6 +187,30 @@ export default function DaftarPesertaPage() {
   const waDepositUrl = `https://wa.me/628992020444?text=${encodeURIComponent(
     `Halo Admin cans.betta x cupangklaten, saya ingin mengirim bukti transfer Deposit Anggota Member (min. Rp 10.000).\n\nUsername: ${activeUsernameForWa}\nNominal Deposit: Rp `
   )}`;
+
+  if (settingsLoaded && !siteSettings.show_member_page) {
+    return (
+      <div className="dp-page">
+        <Navbar />
+        <main className="dp-main" style={{ maxWidth: '640px', minHeight: '65vh', display: 'flex', alignItems: 'center' }}>
+          <section className="dp-card" style={{ width: '100%', textAlign: 'center', padding: '36px 24px' }}>
+            <i className="fas fa-eye-slash" style={{ fontSize: '2rem', color: 'var(--ed-ink-muted)', marginBottom: '12px' }} />
+            <h1 className="dp-title" style={{ fontSize: '1.5rem', marginBottom: '8px' }}>
+              Halaman Anggota Member Sedang Disembunyikan
+            </h1>
+            <p className="dp-subtitle" style={{ marginBottom: '20px' }}>
+              Halaman pendaftaran Anggota Member &amp; Deposit sedang dinonaktifkan sementara oleh Admin. Silakan kembali ke beranda untuk melihat koleksi ikan cupang kami.
+            </p>
+            <Link href="/" className="dp-btn dp-btn-primary">
+              <i className="fas fa-arrow-left" />
+              <span>Kembali ke Beranda</span>
+            </Link>
+          </section>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="dp-page">
@@ -468,10 +494,12 @@ export default function DaftarPesertaPage() {
                 Masukkan Nama / Username member atau Nomor WhatsApp Anda.
               </p>
             </div>
-            <Link href="/top-spender" className="dp-btn dp-btn-outline" style={{ padding: '8px 13px', fontSize: '12px' }}>
-              <i className="fas fa-crown" style={{ color: '#fbbf24' }} />
-              <span>Lihat Top Spender</span>
-            </Link>
+            {siteSettings.show_top_spender_page && (
+              <Link href="/top-spender" className="dp-btn dp-btn-outline" style={{ padding: '8px 13px', fontSize: '12px' }}>
+                <i className="fas fa-crown" style={{ color: '#fbbf24' }} />
+                <span>Lihat Top Spender</span>
+              </Link>
+            )}
           </div>
 
           <form onSubmit={handleCheckStatus} className="dp-search-row">

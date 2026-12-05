@@ -3,10 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useSession, signOut } from 'next-auth/react';
+import { useSiteSettings } from '@/lib/useSiteSettings';
 import '@/app/homepage.css';
 
 const Navbar = () => {
   const { data: session, status } = useSession();
+  const { settings } = useSiteSettings();
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState('dark');
 
@@ -84,12 +86,16 @@ const Navbar = () => {
             <Link href="/stok" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
               <i className="fas fa-fish" /> Stok &amp; Harga Ikan
             </Link>
-            <Link href="/daftar-peserta" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
-              <i className="fas fa-id-card" /> Anggota Member
-            </Link>
-            <Link href="/top-spender" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
-              <i className="fas fa-crown" /> Top Spender
-            </Link>
+            {settings.show_member_page && (
+              <Link href="/daftar-peserta" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
+                <i className="fas fa-id-card" /> Anggota Member
+              </Link>
+            )}
+            {settings.show_top_spender_page && (
+              <Link href="/top-spender" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
+                <i className="fas fa-crown" /> Top Spender
+              </Link>
+            )}
             <Link href="/game" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
               <i className="fas fa-gamepad" /> Mini-Game Arena
             </Link>

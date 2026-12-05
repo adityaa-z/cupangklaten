@@ -12,6 +12,7 @@ import {
 import './admin.css';
 import TopSpenderBoard from '@/components/TopSpenderBoard';
 import { PesertaAdminTab, TransaksiAdminTab, QuickTransactionModal } from './ParticipantsAndTxManager';
+import { invalidateSiteSettingsCache } from '@/lib/useSiteSettings';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,6 +67,8 @@ export default function AdminPage() {
     const [participants, setParticipants] = useState([]);
     const [txRefreshTrigger, setTxRefreshTrigger] = useState(0);
     const [quickTxModal, setQuickTxModal] = useState({ open: false, participant: null });
+    const [siteSettings, setSiteSettings] = useState({ show_member_page: true, show_top_spender_page: true });
+    const [savingVisibility, setSavingVisibility] = useState(null);
     const [faqs, setFaqs] = useState([]);
     const [reviews, setReviews] = useState([]);
     const [members, setMembers] = useState([]);
@@ -93,6 +96,35 @@ export default function AdminPage() {
     const showToast = (message, type = 'success') => {
         setToast({ show: true, message, type });
         setTimeout(() => setToast({ show: false, message: '', type: 'success' }), 3000);
+    };
+
+    const handleTogglePageVisibility = async (key) => {
+        const nextVal = !siteSettings[key];
+        setSavingVisibility(key);
+        try {
+            const res = await fetch('/api/site-settings/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ [key]: nextVal }),
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data?.settings) setSiteSettings(data.settings);
+                invalidateSiteSettingsCache();
+                const label = key === 'show_member_page' ? 'Halaman Anggota Member' : 'Halaman Top Spender';
+                showToast(
+                    nextVal
+                        ? `${label} sekarang DITAMPILKAN di website publik.`
+                        : `${label} sekarang DISEMBUNYIKAN dari website publik.`
+                );
+            } else {
+                showToast('Gagal mengubah pengaturan tampilan halaman.', 'error');
+            }
+        } catch {
+            showToast('Gagal menghubungi server.', 'error');
+        } finally {
+            setSavingVisibility(null);
+        }
     };
 
     // Promo Tab States
@@ -164,6 +196,16 @@ export default function AdminPage() {
             if (mRes.ok) setMembers(await mRes.json());
             if (aRes.ok) setAuctions(await aRes.json());
             if (artRes && artRes.ok) setArticles(await artRes.json());
+            try {
+                const ssRes = await fetch('/api/site-settings/', { cache: 'no-store' });
+                if (ssRes.ok) {
+                    const ss = await ssRes.json();
+                    setSiteSettings({
+                        show_member_page: ss?.show_member_page !== false,
+                        show_top_spender_page: ss?.show_top_spender_page !== false,
+                    });
+                }
+            } catch (_) {}
         } catch (err) {
             console.error('Unexpected error fetching data:', err);
         }
@@ -765,12 +807,54 @@ export default function AdminPage() {
                     )}
 
                     {activeTab === 'Anggota Member' && (
-                        <PesertaAdminTab
-                            participants={participants}
-                            onRefresh={fetchData}
-                            onToast={(msg) => showToast(msg)}
-                            onOpenQuickTx={(participant) => setQuickTxModal({ open: true, participant })}
-                        />
+                        <>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '10px',
+                                    padding: '12px 16px',
+                                    marginBottom: '14px',
+                                    borderRadius: '10px',
+                                    background: 'var(--adm-surface)',
+                                    border: `1px solid ${siteSettings.show_member_page ? 'var(--adm-rule-strong)' : 'rgba(239, 68, 68, 0.4)'}`,
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                    <span className={`status-badge ${siteSettings.show_member_page ? 'status-tersedia' : 'status-terjual'}`}>
+                                        <i className={`fas ${siteSettings.show_member_page ? 'fa-eye' : 'fa-eye-slash'}`} style={{ marginRight: '5px' }} />
+                                        {siteSettings.show_member_page ? 'Tampil di Website Publik' : 'Disembunyikan dari Publik'}
+                                    </span>
+                                    <span style={{ fontSize: '12px', color: 'var(--adm-ink-muted)' }}>
+                                        Mengatur tombol di Beranda, Menu Navigasi, Footer, dan akses halaman <code>/daftar-peserta</code>.
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className={`btn ${siteSettings.show_member_page ? 'btn-outline' : 'btn-primary'}`}
+                                    style={{ width: 'auto', padding: '7px 14px', fontSize: '12px' }}
+                                    disabled={savingVisibility === 'show_member_page'}
+                                    onClick={() => handleTogglePageVisibility('show_member_page')}
+                                >
+                                    <i className={`fas ${siteSettings.show_member_page ? 'fa-eye-slash' : 'fa-eye'}`} />
+                                    <span>
+                                        {savingVisibility === 'show_member_page'
+                                            ? 'Menyimpan...'
+                                            : siteSettings.show_member_page
+                                                ? 'Sembunyikan Halaman Anggota'
+                                                : 'Tampilkan Halaman Anggota'}
+                                    </span>
+                                </button>
+                            </div>
+                            <PesertaAdminTab
+                                participants={participants}
+                                onRefresh={fetchData}
+                                onToast={(msg) => showToast(msg)}
+                                onOpenQuickTx={(participant) => setQuickTxModal({ open: true, participant })}
+                            />
+                        </>
                     )}
 
                     {activeTab === 'Transaksi' && (
@@ -787,6 +871,46 @@ export default function AdminPage() {
 
                     {activeTab === 'Top Spender' && (
                         <div className="tab-view">
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '10px',
+                                    padding: '12px 16px',
+                                    marginBottom: '14px',
+                                    borderRadius: '10px',
+                                    background: 'var(--adm-surface)',
+                                    border: `1px solid ${siteSettings.show_top_spender_page ? 'var(--adm-rule-strong)' : 'rgba(239, 68, 68, 0.4)'}`,
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                    <span className={`status-badge ${siteSettings.show_top_spender_page ? 'status-tersedia' : 'status-terjual'}`}>
+                                        <i className={`fas ${siteSettings.show_top_spender_page ? 'fa-eye' : 'fa-eye-slash'}`} style={{ marginRight: '5px' }} />
+                                        {siteSettings.show_top_spender_page ? 'Tampil di Website Publik' : 'Disembunyikan dari Publik'}
+                                    </span>
+                                    <span style={{ fontSize: '12px', color: 'var(--adm-ink-muted)' }}>
+                                        Mengatur tombol di Beranda, Menu Navigasi, dan akses halaman <code>/top-spender</code>.
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className={`btn ${siteSettings.show_top_spender_page ? 'btn-outline' : 'btn-primary'}`}
+                                    style={{ width: 'auto', padding: '7px 14px', fontSize: '12px' }}
+                                    disabled={savingVisibility === 'show_top_spender_page'}
+                                    onClick={() => handleTogglePageVisibility('show_top_spender_page')}
+                                >
+                                    <i className={`fas ${siteSettings.show_top_spender_page ? 'fa-eye-slash' : 'fa-eye'}`} />
+                                    <span>
+                                        {savingVisibility === 'show_top_spender_page'
+                                            ? 'Menyimpan...'
+                                            : siteSettings.show_top_spender_page
+                                                ? 'Sembunyikan Halaman Top Spender'
+                                                : 'Tampilkan Halaman Top Spender'}
+                                    </span>
+                                </button>
+                            </div>
                             <div className="dashboard-controls">
                                 <span style={{ fontSize: '0.85rem', color: 'var(--adm-ink-muted)' }}>
                                     Peringkat otomatis dihitung dari transaksi peserta sesuai rentang tanggal yang dipilih.
