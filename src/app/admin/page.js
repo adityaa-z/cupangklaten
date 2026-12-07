@@ -1070,7 +1070,7 @@ export default function AdminPage() {
                                         {achievements.length === 0 ? (
                                             <tr>
                                                 <td colSpan="6" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                                                    Belum ada data prestasi kontes. Klik &quot;Tambah Prestasi&quot; untuk memposting ikan juara & foto pialanya.
+                                                    Belum ada data prestasi kontes. Klik &quot;Tambah Prestasi&quot; untuk memposting foto ikan juara.
                                                 </td>
                                             </tr>
                                         ) : achievements.map(item => (
@@ -1085,19 +1085,12 @@ export default function AdminPage() {
                                                         <i className="fas fa-star"></i>
                                                     </button>
                                                 </td>
-                                                <td data-label="Foto Ikan & Piala">
-                                                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                                                        <img
-                                                            src={item.fish_img || '/logo-cansbetta.jpg'}
-                                                            alt="Ikan"
-                                                            style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                                                        />
-                                                        <img
-                                                            src={item.trophy_img || '/galeri-cupang-klaten.jpg'}
-                                                            alt="Piala"
-                                                            style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                                                        />
-                                                    </div>
+                                                <td data-label="Foto Prestasi">
+                                                    <img
+                                                        src={item.fish_img || item.trophy_img || '/logo-cansbetta.jpg'}
+                                                        alt="Ikan Juara"
+                                                        style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                                                    />
                                                 </td>
                                                 <td data-label="Nama Ikan" style={{ fontWeight: 700 }}>{item.title}</td>
                                                 <td data-label="Juara">{item.rank_label}</td>
@@ -1971,10 +1964,9 @@ export default function AdminPage() {
                                 </form>
                             ) : modalType === 'achievement' ? (
                                 <form onSubmit={saveProduct}>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+                                    <div style={{ marginBottom: '1.25rem' }}>
                                         {[
-                                            { label: 'Foto Ikan Juara (Kiri)', field: 'fish_img' },
-                                            { label: 'Foto Piala (Kanan / Sampingnya)', field: 'trophy_img' }
+                                            { label: 'Foto Prestasi / Ikan Juara', field: 'fish_img' }
                                         ].map((slot) => (
                                             <div key={slot.field} className="form-group" style={{ background: '#f8fafc', padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: 0 }}>
                                                 <label style={{ fontSize: '0.85rem', color: 'var(--primary-dark)', fontWeight: '700' }}>{slot.label}</label>

@@ -111,19 +111,10 @@ export default function AchievementStrip() {
                 <div className="ed-ach-split">
                   <div className="ed-ach-pane">
                     <img
-                      src={item.fish_img || '/logo-cansbetta.jpg'}
+                      src={item.fish_img || item.trophy_img || '/logo-cansbetta.jpg'}
                       alt={`Ikan Juara ${item.title}`}
                       loading="lazy"
                     />
-                    <span className="ed-ach-pane-tag">Ikan</span>
-                  </div>
-                  <div className="ed-ach-pane">
-                    <img
-                      src={item.trophy_img || '/galeri-cupang-klaten.jpg'}
-                      alt={`Piala ${item.title}`}
-                      loading="lazy"
-                    />
-                    <span className="ed-ach-pane-tag">Piala</span>
                   </div>
                   <span className="ed-ach-rank">
                     <i className="fas fa-trophy" style={{ fontSize: '8.5px' }} />
@@ -161,27 +152,12 @@ export default function AchievementStrip() {
         <div className="ed-modal-backdrop" onClick={() => setSelected(null)}>
           <div className="ed-modal-dialog wide" onClick={(e) => e.stopPropagation()}>
             <div style={{ position: 'relative' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1px', background: 'var(--ed-rule)', borderBottom: '1px solid var(--ed-rule)' }}>
-                <div style={{ position: 'relative', aspectRatio: '4 / 5', background: 'var(--ed-media-bg)', overflow: 'hidden' }}>
-                  <img
-                    src={selected.fish_img || '/logo-cansbetta.jpg'}
-                    alt={`Ikan Juara ${selected.title}`}
-                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                  />
-                  <span className="ed-ach-pane-tag" style={{ bottom: '10px', left: '10px', fontSize: '9.5px' }}>
-                    Foto Ikan Juara
-                  </span>
-                </div>
-                <div style={{ position: 'relative', aspectRatio: '4 / 5', background: 'var(--ed-media-bg)', overflow: 'hidden' }}>
-                  <img
-                    src={selected.trophy_img || '/galeri-cupang-klaten.jpg'}
-                    alt={`Piala ${selected.title}`}
-                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                  />
-                  <span className="ed-ach-pane-tag" style={{ bottom: '10px', left: '10px', fontSize: '9.5px' }}>
-                    Foto Piala
-                  </span>
-                </div>
+              <div style={{ position: 'relative', aspectRatio: '4 / 3', maxHeight: '420px', width: '100%', background: 'var(--ed-media-bg)', borderBottom: '1px solid var(--ed-rule)', overflow: 'hidden' }}>
+                <img
+                  src={selected.fish_img || selected.trophy_img || '/logo-cansbetta.jpg'}
+                  alt={`Ikan Juara ${selected.title}`}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                />
               </div>
 
               <button

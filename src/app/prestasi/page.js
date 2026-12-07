@@ -60,7 +60,7 @@ export default function PrestasiPage() {
             Prestasi Kontes & Piala
           </h1>
           <p style={{ margin: '0 auto 20px', fontSize: '13.5px', color: 'var(--ck-text-2)', lineHeight: 1.6 }}>
-            Dokumentasi ikan cupang Kelas Kompetisi yang meraih juara di ajang kontes, lengkap dengan foto pialanya.
+            Dokumentasi ikan cupang Kelas Kompetisi yang meraih juara di ajang kontes.
           </p>
 
           <div className="search-bar" style={{ maxWidth: '460px', margin: '0 auto', display: 'block' }}>
@@ -112,15 +112,13 @@ export default function PrestasiPage() {
                 className="ck-ach-page-card"
                 onClick={() => setSelected(item)}
               >
-                <div className="ck-ach-split-media" style={{ height: '190px' }}>
-                  <div className="ck-ach-half">
-                    <img src={item.fish_img || '/logo-cansbetta.jpg'} alt={`Ikan Juara ${item.title}`} loading="lazy" />
-                    <span className="ck-ach-tag-mini">Foto Ikan</span>
-                  </div>
-                  <div className="ck-ach-half">
-                    <img src={item.trophy_img || '/galeri-cupang-klaten.jpg'} alt={`Piala ${item.title}`} loading="lazy" />
-                    <span className="ck-ach-tag-mini">Foto Piala</span>
-                  </div>
+                <div style={{ position: 'relative', height: '220px', width: '100%', background: '#000000', overflow: 'hidden' }}>
+                  <img
+                    src={item.fish_img || item.trophy_img || '/logo-cansbetta.jpg'}
+                    alt={`Ikan Juara ${item.title}`}
+                    loading="lazy"
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                  />
                   <span className="ck-ach-rank-badge">
                     <i className="fas fa-trophy" style={{ fontSize: '9.5px' }} />
                     <span>{item.rank_label}</span>
@@ -172,19 +170,12 @@ export default function PrestasiPage() {
             }}
           >
             <div style={{ position: 'relative' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px', background: '#000000' }}>
-                <div style={{ position: 'relative', aspectRatio: '4 / 5', background: '#000000', overflow: 'hidden' }}>
-                  <img src={selected.fish_img || '/logo-cansbetta.jpg'} alt={`Ikan Juara ${selected.title}`} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
-                  <span style={{ position: 'absolute', bottom: '8px', left: '8px', background: 'rgba(9,10,13,0.82)', color: '#fff', fontSize: '10px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px' }}>
-                    Foto Ikan Juara
-                  </span>
-                </div>
-                <div style={{ position: 'relative', aspectRatio: '4 / 5', background: '#000000', overflow: 'hidden' }}>
-                  <img src={selected.trophy_img || '/galeri-cupang-klaten.jpg'} alt={`Piala ${selected.title}`} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
-                  <span style={{ position: 'absolute', bottom: '8px', left: '8px', background: 'rgba(9,10,13,0.82)', color: '#fff', fontSize: '10px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px' }}>
-                    Foto Piala
-                  </span>
-                </div>
+              <div style={{ position: 'relative', aspectRatio: '4 / 3', maxHeight: '420px', width: '100%', background: '#000000', overflow: 'hidden' }}>
+                <img
+                  src={selected.fish_img || selected.trophy_img || '/logo-cansbetta.jpg'}
+                  alt={`Ikan Juara ${selected.title}`}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                />
               </div>
               <button
                 type="button"

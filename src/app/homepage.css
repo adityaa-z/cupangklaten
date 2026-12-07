@@ -967,10 +967,9 @@
 .ed-ach-split {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  background: var(--ed-rule);
-  aspect-ratio: 16 / 10;
+  grid-template-columns: 1fr;
+  background: var(--ed-media-bg);
+  aspect-ratio: 4 / 3;
   border-bottom: 1px solid var(--ed-rule);
 }
 
