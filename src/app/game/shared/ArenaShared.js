@@ -185,7 +185,7 @@ export function ArenaWinModal({
               <span>Lihat Koleksi</span>
             </Link>
             <a
-              href={`https://wa.me/628992020444?text=${encodeURIComponent(waText)}`}
+              href={`https://wa.me/6285700846152?text=${encodeURIComponent(waText)}`}
               target="_blank"
               rel="noopener noreferrer"
               className="mm-cta-btn mm-cta-wa"

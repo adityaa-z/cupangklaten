@@ -213,7 +213,7 @@ export default function PrestasiPage() {
                 </p>
               )}
               <a
-                href={`https://wa.me/628992020444?text=${encodeURIComponent(
+                href={`https://wa.me/6285700846152?text=${encodeURIComponent(
                   `Halo Admin cans.betta x cupangklaten, saya tertarik dengan jalur/line ikan juara: ${selected.title} (${selected.rank_label}).`
                 )}`}
                 target="_blank"

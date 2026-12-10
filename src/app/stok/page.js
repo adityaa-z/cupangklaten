@@ -77,7 +77,7 @@ const StokContent = () => {
                 <p style={{ color: 'var(--text-muted)', maxWidth: '600px', margin: '0 auto' }}>Lihat ketersediaan dan kisaran harga ikan cupang kami. Hubungi WhatsApp untuk informasi stok terbaru.</p>
                 
                 <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
-                    <a href="https://wa.me/628992020444?text=Halo%20Cupang%20Klaten,%20saya%20ingin%20tanya%20stok%20dan%20harga%20ikan" target="_blank" rel="noopener noreferrer" className="nav-btn" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.8rem', padding: '0.8rem 2rem', fontSize: '1rem', borderRadius: '50px', background: '#25D366', color: 'white', fontWeight: '600', boxShadow: '0 8px 15px -3px rgba(37,211,102,0.3)' }}>
+                    <a href="https://wa.me/6285700846152?text=Halo%20Cupang%20Klaten,%20saya%20ingin%20tanya%20stok%20dan%20harga%20ikan" target="_blank" rel="noopener noreferrer" className="nav-btn" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.8rem', padding: '0.8rem 2rem', fontSize: '1rem', borderRadius: '50px', background: '#25D366', color: 'white', fontWeight: '600', boxShadow: '0 8px 15px -3px rgba(37,211,102,0.3)' }}>
                         <i className="fab fa-whatsapp"></i> Tanya via WhatsApp
                     </a>
                 </div>

@@ -550,7 +550,7 @@ export default function ProfilPage() {
                                     className="dp-input"
                                     value={editForm.phone}
                                     onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                                    placeholder="Contoh: 08992020444"
+                                    placeholder="Contoh: 085700846152"
                                     required
                                 />
                             </div>

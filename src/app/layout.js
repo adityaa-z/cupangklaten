@@ -103,7 +103,7 @@ export default function RootLayout({ children }) {
               "logo": "https://www.cupangklaten.my.id/logo.png",
               "@id": "https://www.cupangklaten.my.id",
               "url": "https://www.cupangklaten.my.id",
-              "telephone": "+628992020444",
+              "telephone": "+6285700846152",
               "address": {
                 "@type": "PostalAddress",
                 "streetAddress": "Klaten",

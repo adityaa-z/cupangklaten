@@ -53,13 +53,13 @@ const Footer = () => {
                 <span>@adityaa.cb (Owner)</span>
               </a>
               <a
-                href="https://wa.me/628992020444"
+                href="https://wa.me/6285700846152"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ed-footer-link"
               >
                 <i className="fab fa-whatsapp" style={{ color: '#22c55e' }} />
-                <span>08992020444</span>
+                <span>085700846152</span>
               </a>
               <a
                 href="https://maps.app.goo.gl/TscpLknP1zpLHmod7"

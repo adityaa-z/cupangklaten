@@ -457,7 +457,7 @@ export default function GachaCardGame({ onBack }) {
               )}
 
               <a
-                href={`https://wa.me/628992020444?text=${encodeURIComponent(
+                href={`https://wa.me/6285700846152?text=${encodeURIComponent(
                   `Halo Admin cans.betta x cupangklaten! Saya baru dapat kartu "${activeDisplayCard.name}" (${activeDisplayCard.rarityLabel}) di Gacha Kartu Koleksi. Apakah ada stok ikan jenis ini?`
                 )}`}
                 target="_blank"

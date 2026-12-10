@@ -727,7 +727,7 @@ export default function AdminPage() {
                     {activeTab === 'Produk' && (
                         <div className="tab-view">
                             <div className="dashboard-controls">
-                                <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => { setEditingItem(null); setFormData({ code: '', category: '', variant: '', gender: 'Jantan', age: '', size: 'M', stock: 1, price: 50000, price_max: '', shopee: 'https://wa.me/628992020444', img: '', img2: '', img3: '', img4: '', is_video: false }); setModalType('product'); setIsModalOpen(true); }}>
+                                <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => { setEditingItem(null); setFormData({ code: '', category: '', variant: '', gender: 'Jantan', age: '', size: 'M', stock: 1, price: 50000, price_max: '', shopee: 'https://wa.me/6285700846152', img: '', img2: '', img3: '', img4: '', is_video: false }); setModalType('product'); setIsModalOpen(true); }}>
                                     <i className="fas fa-plus"></i> Tambah Ikan
                                 </button>
                             </div>
@@ -2412,7 +2412,7 @@ export default function AdminPage() {
                                             <label style={{ margin: 0 }}>Link Checkout (Shopee / WA)</label>
                                             <button 
                                                 type="button" 
-                                                onClick={() => setFormData({ ...formData, shopee: 'https://wa.me/628992020444' })}
+                                                onClick={() => setFormData({ ...formData, shopee: 'https://wa.me/6285700846152' })}
                                                 style={{ background: '#25D366', color: 'white', border: 'none', borderRadius: '6px', padding: '0.3rem 0.6rem', fontSize: '0.75rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 'bold' }}
                                             >
                                                 <i className="fab fa-whatsapp"></i> Pakai WA Admin

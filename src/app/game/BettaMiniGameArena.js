@@ -182,7 +182,7 @@ export default function BettaMiniGameArena() {
                   <span>Lihat Koleksi</span>
                 </Link>
                 <a
-                  href="https://wa.me/628992020444?text=Halo%20Admin%20cans.betta%20x%20cupangklaten%2C%20saya%20ingin%20tanya%20koleksi%20ikan%20cupang."
+                  href="https://wa.me/6285700846152?text=Halo%20Admin%20cans.betta%20x%20cupangklaten%2C%20saya%20ingin%20tanya%20koleksi%20ikan%20cupang."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mm-icon-btn"

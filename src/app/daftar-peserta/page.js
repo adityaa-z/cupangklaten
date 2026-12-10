@@ -184,7 +184,7 @@ export default function DaftarPesertaPage() {
 
   const activeUsernameForWa =
     myMember?.name || submitState?.participant?.name || form.name || '[Username Saya]';
-  const waDepositUrl = `https://wa.me/628992020444?text=${encodeURIComponent(
+  const waDepositUrl = `https://wa.me/6285700846152?text=${encodeURIComponent(
     `Halo Admin cans.betta x cupangklaten, saya ingin mengirim bukti transfer Deposit Anggota Member (min. Rp 10.000).\n\nUsername: ${activeUsernameForWa}\nNominal Deposit: Rp `
   )}`;
 
@@ -662,7 +662,7 @@ export default function DaftarPesertaPage() {
                       id="claim-wa"
                       type="tel"
                       className="dp-input"
-                      placeholder="Contoh: 08992020444"
+                      placeholder="Contoh: 085700846152"
                       value={claimForm.whatsapp}
                       onChange={(e) => setClaimForm({ ...claimForm, whatsapp: e.target.value })}
                       required
@@ -758,7 +758,7 @@ export default function DaftarPesertaPage() {
                   id="dp-wa"
                   type="tel"
                   className="dp-input"
-                  placeholder="Contoh: 08992020444"
+                  placeholder="Contoh: 085700846152"
                   value={form.whatsapp}
                   onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
                   required

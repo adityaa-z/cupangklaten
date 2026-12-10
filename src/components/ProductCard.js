@@ -35,7 +35,7 @@ const ProductCard = ({ product }) => {
     };
 
     const waText = encodeURIComponent(`Halo Admin Cupang Klaten, saya ingin tanya ketersediaan stok: ${titleDisplay} (Kode: ${product.code}). Apakah masih tersedia?`);
-    const waLink = `https://wa.me/628992020444?text=${waText}`;
+    const waLink = `https://wa.me/6285700846152?text=${waText}`;
 
     // Body scroll lock
     useEffect(() => {

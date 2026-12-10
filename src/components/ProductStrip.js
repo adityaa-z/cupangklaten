@@ -380,7 +380,7 @@ export default function ProductStrip() {
               </div>
 
               <a
-                href={`https://wa.me/628992020444?text=${encodeURIComponent(
+                href={`https://wa.me/6285700846152?text=${encodeURIComponent(
                   `Halo Admin cans.betta x cupangklaten, saya ingin menanyakan info mengenai ${getTitle(selected)} (${selected.category} · Kode: ${selected.code || '-'}).`
                 )}`}
                 target="_blank"
