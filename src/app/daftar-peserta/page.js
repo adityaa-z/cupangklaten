@@ -771,7 +771,7 @@ export default function DaftarPesertaPage() {
                   id="dp-ig"
                   type="text"
                   className="dp-input"
-                  placeholder="Contoh: @adityaa.cb"
+                  placeholder="Contoh: @adit.tengil"
                   value={form.instagram}
                   onChange={(e) => setForm({ ...form, instagram: e.target.value })}
                 />
@@ -783,7 +783,7 @@ export default function DaftarPesertaPage() {
                   id="dp-tt"
                   type="text"
                   className="dp-input"
-                  placeholder="Contoh: @adityaa.cb"
+                  placeholder="Contoh: @adit.tengil"
                   value={form.tiktok}
                   onChange={(e) => setForm({ ...form, tiktok: e.target.value })}
                 />

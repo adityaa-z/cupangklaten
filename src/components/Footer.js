@@ -44,13 +44,13 @@ const Footer = () => {
             <h4 className="ed-footer-heading">Kontak &amp; Lokasi</h4>
             <div className="ed-footer-list">
               <a
-                href="https://www.instagram.com/adityaa.cb"
+                href="https://www.instagram.com/adit.tengil"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ed-footer-link"
               >
                 <i className="fab fa-instagram" />
-                <span>@adityaa.cb (Owner)</span>
+                <span>@adit.tengil (Owner)</span>
               </a>
               <a
                 href="https://wa.me/6285700846152"

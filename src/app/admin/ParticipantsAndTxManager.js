@@ -122,7 +122,7 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
                   type="text"
                   value={form.instagram}
                   onChange={(e) => setForm({ ...form, instagram: e.target.value })}
-                  placeholder="Contoh: @adityaa.cb"
+                  placeholder="Contoh: @adit.tengil"
                 />
               </div>
               <div className="form-group">
@@ -131,7 +131,7 @@ function ParticipantFormModal({ open, initial, onClose, onSaved }) {
                   type="text"
                   value={form.tiktok}
                   onChange={(e) => setForm({ ...form, tiktok: e.target.value })}
-                  placeholder="Contoh: @adityaa.cb"
+                  placeholder="Contoh: @adit.tengil"
                 />
               </div>
             </div>
