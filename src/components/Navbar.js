@@ -86,6 +86,9 @@ const Navbar = () => {
             <Link href="/stok" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
               <i className="fas fa-fish" /> Stok &amp; Harga Ikan
             </Link>
+            <Link href="/rak" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
+              <i className="fas fa-th-large" /> Virtual Rak Live
+            </Link>
             {settings.show_member_page && (
               <Link href="/daftar-peserta" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
                 <i className="fas fa-id-card" /> Anggota Member

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query, execute } from '@/lib/db';
 import { isValidSession } from '@/lib/auth';
+import { ensureRackTables } from '@/lib/rackDb';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,7 @@ export async function POST(request) {
         }
 
         await ensurePriceMaxColumn();
+        await ensureRackTables();
 
         const body = await request.json();
         const { id, ...inputData } = body;
@@ -56,7 +58,8 @@ export async function POST(request) {
         const allowedFields = [
             'code', 'category', 'variant', 'gender', 'age', 'size',
             'stock', 'price', 'price_max', 'shopee', 'img', 'img2', 'img3', 'img4', 'is_video',
-            'is_available', 'is_pinned', 'is_archived', 'archived_at', 'sold_at'
+            'is_available', 'is_pinned', 'is_archived', 'archived_at', 'sold_at',
+            'rack_name', 'slot_code'
         ];
 
         const data = {};
@@ -69,6 +72,29 @@ export async function POST(request) {
             const parsedMax = parseInt(data.price_max, 10);
             const parsedMin = parseInt(data.price, 10) || 0;
             data.price_max = !isNaN(parsedMax) && parsedMax > parsedMin ? parsedMax : null;
+        }
+
+        // Normalize rack_name & slot_code
+        if (data.rack_name !== undefined || data.slot_code !== undefined) {
+            const rName = String(data.rack_name || 'NONE').trim();
+            const sCode = String(data.slot_code || '').trim().toUpperCase();
+            if (!rName || rName === 'NONE' || !sCode) {
+                data.rack_name = 'NONE';
+                data.slot_code = null;
+            } else {
+                data.rack_name = rName;
+                data.slot_code = sCode;
+                // Pastikan slot tidak bentrok dengan produk lain
+                const conflict = id
+                    ? await query('SELECT id, code FROM products WHERE rack_name = ? AND slot_code = ? AND id != ? LIMIT 1', [rName, sCode, id])
+                    : await query('SELECT id, code FROM products WHERE rack_name = ? AND slot_code = ? LIMIT 1', [rName, sCode]);
+                if (conflict.length > 0) {
+                    return NextResponse.json(
+                        { error: `Slot ${sCode} di ${rName} sudah ditempati oleh ikan ${conflict[0].code || '#' + conflict[0].id}. Pilih slot lain.` },
+                        { status: 409 }
+                    );
+                }
+            }
         }
 
         // Convert booleans to 0/1 for MySQL

@@ -13,6 +13,7 @@ import './admin.css';
 import TopSpenderBoard from '@/components/TopSpenderBoard';
 import { PesertaAdminTab, TransaksiAdminTab, QuickTransactionModal } from './ParticipantsAndTxManager';
 import { invalidateSiteSettingsCache } from '@/lib/useSiteSettings';
+import { RACK_KEYS, RACKS_META, getRackSlots } from '@/lib/rackConfig';
 
 export const dynamic = 'force-dynamic';
 
@@ -677,6 +678,13 @@ export default function AdminPage() {
                             )}
                         </div>
                     ))}
+                    <a href="/admin-rak" className="nav-item" style={{ textDecoration: 'none' }}>
+                        <span className="nav-item-left">
+                            <i className="fas fa-th-large"></i>
+                            <span>Virtual Rak</span>
+                        </span>
+                        <span className="nav-badge" style={{ fontSize: '9px' }}>NEW</span>
+                    </a>
                 </div>
             </aside>
 
@@ -2406,6 +2414,44 @@ export default function AdminPage() {
                                     <div className="form-group">
                                         <label>Stok</label>
                                         <input type="number" value={formData.stock} onChange={e => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })} required />
+                                    </div>
+                                    <div className="form-row">
+                                        <div className="form-group">
+                                            <label>Lokasi Rak Fisik <span style={{ fontWeight: 'normal', opacity: 0.7 }}>(Opsional)</span></label>
+                                            <select
+                                                value={formData.rack_name || 'NONE'}
+                                                onChange={(e) => setFormData({ ...formData, rack_name: e.target.value, slot_code: '' })}
+                                            >
+                                                <option value="NONE">— Tidak di Rak Virtual —</option>
+                                                {RACK_KEYS.map((rk) => (
+                                                    <option key={rk} value={rk}>{RACKS_META[rk].name} ({RACKS_META[rk].priceRange})</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Nomor Slot Soliter</label>
+                                            <select
+                                                value={formData.slot_code || ''}
+                                                disabled={!formData.rack_name || formData.rack_name === 'NONE'}
+                                                onChange={(e) => setFormData({ ...formData, slot_code: e.target.value })}
+                                            >
+                                                <option value="">— Pilih Slot Kosong —</option>
+                                                {formData.rack_name && formData.rack_name !== 'NONE' && (() => {
+                                                    const occupied = new Set(
+                                                        products
+                                                            .filter((p) => p.rack_name === formData.rack_name && p.slot_code && p.id !== editingItem?.id)
+                                                            .map((p) => String(p.slot_code).toUpperCase())
+                                                    );
+                                                    return getRackSlots(formData.rack_name)
+                                                        .filter((s) => !occupied.has(s.code))
+                                                        .map((s) => (
+                                                            <option key={s.code} value={s.code}>
+                                                                {s.code} · Baris {s.row} ({s.tierLabel})
+                                                            </option>
+                                                        ));
+                                                })()}
+                                            </select>
+                                        </div>
                                     </div>
                                     <div className="form-group">
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>

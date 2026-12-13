@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { getRackDisplayName } from '@/lib/rackConfig';
 import '@/app/homepage.css';
 
 export const ETALASE_CATEGORIES = [
@@ -153,6 +154,33 @@ function CategoryRow({ indexLabel, category, items, loading, onSelect, viewAllHr
 
                     <div className="ed-prod-body">
                       <div className="ed-prod-title">{title}</div>
+                      {item.rack_name && item.rack_name !== 'NONE' && item.slot_code && (
+                        <Link
+                          href={`/rak?rack=${encodeURIComponent(item.rack_name)}&slot=${encodeURIComponent(item.slot_code)}`}
+                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            marginTop: '4px',
+                            marginBottom: '2px',
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                            background: 'rgba(212, 175, 55, 0.14)',
+                            border: '1px solid rgba(212, 175, 55, 0.35)',
+                            color: '#fbbf24',
+                            fontSize: '10px',
+                            fontFamily: 'var(--font-mono), monospace',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            width: 'fit-content',
+                          }}
+                          title="Lihat posisi soliter di Virtual Rak"
+                        >
+                          <i className="fas fa-th-large" style={{ fontSize: '9px' }} />
+                          <span>{getRackDisplayName(item.rack_name)} · {item.slot_code}</span>
+                        </Link>
+                      )}
                       <div className="ed-prod-foot">
                         <span className="ed-prod-price">
                           {formatPriceRangeShort(item.price, item.price_max)}
@@ -343,6 +371,33 @@ export default function ProductStrip() {
             <div className="ed-modal-content">
               <div className="ed-modal-kicker">Kelas · {selected.category}</div>
               <h3 className="ed-modal-title">{getTitle(selected)}</h3>
+
+              {selected.rack_name && selected.rack_name !== 'NONE' && selected.slot_code && (
+                <div style={{ marginBottom: '10px' }}>
+                  <Link
+                    href={`/rak?rack=${encodeURIComponent(selected.rack_name)}&slot=${encodeURIComponent(selected.slot_code)}`}
+                    onClick={() => setSelected(null)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 10px',
+                      borderRadius: '6px',
+                      background: 'rgba(212, 175, 55, 0.14)',
+                      border: '1px solid rgba(212, 175, 55, 0.4)',
+                      color: '#fbbf24',
+                      fontSize: '11.5px',
+                      fontFamily: 'var(--font-mono), monospace',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <i className="fas fa-th-large" />
+                    <span>{getRackDisplayName(selected.rack_name)} • Slot {selected.slot_code}</span>
+                    <i className="fas fa-external-link-alt" style={{ fontSize: '9.5px', opacity: 0.8 }} />
+                  </Link>
+                </div>
+              )}
 
               <div className="ed-modal-price-label">Kisaran Harga</div>
               <div className="ed-modal-price">

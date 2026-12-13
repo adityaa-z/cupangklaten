@@ -128,6 +128,10 @@ const Footer = () => {
                 <i className="fas fa-fish" />
                 <span>Informasi Stok &amp; Harga</span>
               </Link>
+              <Link href="/rak" className="ed-footer-link">
+                <i className="fas fa-th-large" />
+                <span>Virtual Rak Live</span>
+              </Link>
               {settings.show_member_page && (
                 <Link href="/daftar-peserta" className="ed-footer-link">
                   <i className="fas fa-id-card" />
