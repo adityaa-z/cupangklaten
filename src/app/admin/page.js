@@ -12,6 +12,7 @@ import {
 import './admin.css';
 import TopSpenderBoard from '@/components/TopSpenderBoard';
 import { PesertaAdminTab, TransaksiAdminTab, QuickTransactionModal } from './ParticipantsAndTxManager';
+import VirtualRakAdminTab from './VirtualRakAdminTab';
 import { invalidateSiteSettingsCache } from '@/lib/useSiteSettings';
 import { RACK_KEYS, RACKS_META, getRackSlots } from '@/lib/rackConfig';
 
@@ -162,6 +163,11 @@ export default function AdminPage() {
         setTheme(savedTheme);
         document.documentElement.setAttribute('data-theme', savedTheme);
         document.body.setAttribute('data-theme', savedTheme);
+        try {
+            const sp = new URLSearchParams(window.location.search);
+            const t = sp.get('tab');
+            if (t) setActiveTab(t);
+        } catch (_) {}
         fetchData();
     }, []);
 
@@ -667,10 +673,10 @@ export default function AdminPage() {
                     </div>
                 </div>
                 <div className="sidebar-nav">
-                    {['Produk', 'Prestasi', 'Galeri Hero', 'Anggota Member', 'Transaksi', 'Top Spender', 'FAQ', 'Blog'].map(tab => (
+                    {['Produk', 'Virtual Rak', 'Prestasi', 'Galeri Hero', 'Anggota Member', 'Transaksi', 'Top Spender', 'FAQ', 'Blog'].map(tab => (
                         <div key={tab} className={`nav-item ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}>
                             <span className="nav-item-left">
-                                <i className={`fas fa-${tab === 'Produk' ? 'box' : tab === 'Prestasi' ? 'trophy' : tab === 'Galeri Hero' ? 'images' : tab === 'Anggota Member' ? 'id-card' : tab === 'Transaksi' ? 'receipt' : tab === 'Top Spender' ? 'crown' : tab === 'FAQ' ? 'question-circle' : 'newspaper'}`}></i>
+                                <i className={`fas fa-${tab === 'Produk' ? 'box' : tab === 'Virtual Rak' ? 'th-large' : tab === 'Prestasi' ? 'trophy' : tab === 'Galeri Hero' ? 'images' : tab === 'Anggota Member' ? 'id-card' : tab === 'Transaksi' ? 'receipt' : tab === 'Top Spender' ? 'crown' : tab === 'FAQ' ? 'question-circle' : 'newspaper'}`}></i>
                                 <span>{tab}</span>
                             </span>
                             {tabCounts[tab] !== undefined && (
@@ -678,13 +684,6 @@ export default function AdminPage() {
                             )}
                         </div>
                     ))}
-                    <a href="/admin-rak" className="nav-item" style={{ textDecoration: 'none' }}>
-                        <span className="nav-item-left">
-                            <i className="fas fa-th-large"></i>
-                            <span>Virtual Rak</span>
-                        </span>
-                        <span className="nav-badge" style={{ fontSize: '9px' }}>NEW</span>
-                    </a>
                 </div>
             </aside>
 
@@ -812,6 +811,54 @@ export default function AdminPage() {
                                 </table>
                             </div>
                         </div>
+                    )}
+
+                    {activeTab === 'Virtual Rak' && (
+                        <VirtualRakAdminTab
+                            products={products}
+                            onRefresh={fetchData}
+                            onToast={(msg) => showToast(msg)}
+                            onOpenAddProductForSlot={(rackKey, slot) => {
+                                const defaultCat =
+                                    rackKey === 'RAK_PERTADEX'
+                                        ? 'Kolektor'
+                                        : rackKey === 'RAK_3_METER'
+                                            ? 'Grade B'
+                                            : 'Grade C';
+                                setEditingItem(null);
+                                setFormData({
+                                    code: slot.code,
+                                    category: defaultCat,
+                                    variant: '',
+                                    gender: 'Jantan',
+                                    age: '',
+                                    size: 'M',
+                                    stock: 1,
+                                    price: slot.tierPrice || 50000,
+                                    price_max: '',
+                                    shopee: 'https://wa.me/6285700846152',
+                                    img: '',
+                                    img2: '',
+                                    img3: '',
+                                    img4: '',
+                                    is_video: false,
+                                    rack_name: rackKey,
+                                    slot_code: slot.code,
+                                });
+                                setModalType('product');
+                                setIsModalOpen(true);
+                            }}
+                            onOpenEditProduct={(product) => {
+                                setEditingItem(product);
+                                setFormData({
+                                    ...product,
+                                    rack_name: product.rack_name || 'NONE',
+                                    slot_code: product.slot_code || '',
+                                });
+                                setModalType('product');
+                                setIsModalOpen(true);
+                            }}
+                        />
                     )}
 
                     {activeTab === 'Anggota Member' && (
