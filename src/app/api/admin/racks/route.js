@@ -146,6 +146,7 @@ export async function PATCH(request) {
     }
 
     if (action === 'create_and_assign') {
+      const product_id = body.id ? Number(body.id) : null;
       const rack_name = String(body.rack_name || '').trim();
       const slot_code = String(body.slot_code || '').trim().toUpperCase();
       const variant = String(body.variant || '').trim();
@@ -154,7 +155,7 @@ export async function PATCH(request) {
       const gender = String(body.gender || 'Jantan').trim();
       const age = String(body.age || '').trim();
       const size = String(body.size || 'M').trim();
-      const stock = Math.max(1, parseInt(body.stock, 10) || 1);
+      const stock = Math.max(0, parseInt(body.stock, 10) || 0);
       const price = Math.max(0, parseInt(body.price, 10) || 0);
       const parsedMax = parseInt(body.price_max, 10);
       const price_max = !isNaN(parsedMax) && parsedMax > price ? parsedMax : null;
@@ -172,6 +173,25 @@ export async function PATCH(request) {
         );
       }
 
+      if (product_id) {
+        // Update produk existing di slot ini (Single Source of Truth)
+        await execute(
+          `UPDATE products
+           SET code = ?, category = ?, variant = ?, gender = ?, age = ?, size = ?,
+               stock = ?, price = ?, price_max = ?, shopee = ?,
+               img = ?, img2 = ?, img3 = ?, img4 = ?, is_video = ?,
+               is_available = ?, rack_name = ?, slot_code = ?
+           WHERE id = ?`,
+          [
+            code, category, variant, gender, age || '-', size,
+            stock, price, price_max, shopee,
+            img || null, img2 || null, img3 || null, img4 || null, is_video,
+            stock > 0 ? 1 : 0, rack_name, slot_code, product_id,
+          ]
+        );
+        return NextResponse.json({ success: true, id: product_id, updated: true });
+      }
+
       // Lepas ikan lama di slot ini jika ada
       await execute(
         "UPDATE products SET rack_name = 'NONE', slot_code = NULL WHERE rack_name = ? AND slot_code = ?",
@@ -182,7 +202,7 @@ export async function PATCH(request) {
         `INSERT INTO products
          (code, category, variant, gender, age, size, stock, price, price_max, shopee, img, img2, img3, img4, is_video, is_available, rack_name, slot_code)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-        [code, category, variant, gender, age || '-', size, stock, price, price_max, shopee, img || null, img2 || null, img3 || null, img4 || null, is_video, rack_name, slot_code]
+        [code, category, variant, gender, age || '-', size, Math.max(1, stock), price, price_max, shopee, img || null, img2 || null, img3 || null, img4 || null, is_video, rack_name, slot_code]
       );
 
       return NextResponse.json({ success: true, id: resInsert.insertId });

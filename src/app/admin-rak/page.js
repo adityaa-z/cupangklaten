@@ -13,6 +13,52 @@ import {
 } from '@/lib/rackConfig';
 import '../rak/rak.css';
 
+// Kompresi gambar WebP persis sama seperti di Admin Produk (/admin)
+const compressImageToWebp = (file) => {
+  return new Promise((resolve) => {
+    if (!file || !file.type?.startsWith('image/')) return resolve(file);
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 1080;
+        let { width, height } = img;
+        if (width > height) {
+          if (width > MAX) {
+            height *= MAX / width;
+            width = MAX;
+          }
+        } else if (height > MAX) {
+          width *= MAX / height;
+          height = MAX;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return resolve(file);
+            resolve(
+              new File([blob], file.name.replace(/\.[^/.]+$/, '') + '.webp', {
+                type: 'image/webp',
+                lastModified: Date.now(),
+              })
+            );
+          },
+          'image/webp',
+          0.82
+        );
+      };
+      img.onerror = () => resolve(file);
+    };
+    reader.onerror = () => resolve(file);
+  });
+};
+
 export default function AdminRakPage() {
   const [unauthorized, setUnauthorized] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -142,13 +188,21 @@ export default function AdminRakPage() {
   }, [products, searchFish]);
 
   const handleUploadBg = async (e) => {
-    const file = e.target.files?.[0];
+    let file = e.target.files?.[0];
     if (!file || !draft) return;
+    if (file.size > 20 * 1024 * 1024) {
+      showToast('Ukuran file maksimal 20 MB!');
+      e.target.value = '';
+      return;
+    }
     setUploading(true);
     try {
+      if (file.type.startsWith('image/')) {
+        file = await compressImageToWebp(file);
+      }
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const res = await fetch('/api/admin/upload/', { method: 'POST', body: fd });
       const data = await res.json();
       if (res.ok && data.url) {
         setDraft((prev) => ({ ...prev, image_url: data.url }));
@@ -160,6 +214,7 @@ export default function AdminRakPage() {
       showToast('Gagal mengupload foto.');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -274,44 +329,77 @@ export default function AdminRakPage() {
         : selectedRack === 'RAK_3_METER'
           ? 'Grade B'
           : 'Grade C';
-    setNewFish({
-      code: slot.code,
-      variant: '',
-      category: defaultCategory,
-      gender: 'Jantan',
-      age: '',
-      size: 'M',
-      price: slot.tierPrice ? String(slot.tierPrice) : '',
-      price_max: '',
-      stock: 1,
-      shopee: 'https://wa.me/6285700846152',
-      img: '',
-      img2: '',
-      img3: '',
-      img4: '',
-      is_video: false,
-    });
+
+    if (product) {
+      // Jika slot sudah terisi, langsung muat data produknya agar bisa langsung di-edit (tambah foto, ubah harga, dll.)
+      setNewFish({
+        id: product.id,
+        code: product.code || slot.code,
+        variant: product.variant || '',
+        category: product.category || defaultCategory,
+        gender: product.gender || 'Jantan',
+        age: product.age && product.age !== '-' ? product.age : '',
+        size: product.size || 'M',
+        price: product.price ? String(product.price) : '',
+        price_max: product.price_max ? String(product.price_max) : '',
+        stock: Number(product.stock || 1),
+        shopee: product.shopee || 'https://wa.me/6285700846152',
+        img: product.img || '',
+        img2: product.img2 || '',
+        img3: product.img3 || '',
+        img4: product.img4 || '',
+        is_video: !!product.is_video,
+      });
+    } else {
+      setNewFish({
+        id: null,
+        code: slot.code,
+        variant: '',
+        category: defaultCategory,
+        gender: 'Jantan',
+        age: '',
+        size: 'M',
+        price: slot.tierPrice ? String(slot.tierPrice) : '',
+        price_max: '',
+        stock: 1,
+        shopee: 'https://wa.me/6285700846152',
+        img: '',
+        img2: '',
+        img3: '',
+        img4: '',
+        is_video: false,
+      });
+    }
     setSlotTab('create');
     setSearchFish('');
     setSlotModal({ slot, product: product || null });
   };
 
   const handleUploadNewFishMedia = async (e, fieldName) => {
-    const file = e.target.files?.[0];
+    let file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      showToast('Ukuran file maksimal 20 MB!');
+      e.target.value = '';
+      return;
+    }
     setUploadingFishSlot(fieldName);
     try {
+      const isVid = fieldName === 'img' && file.type.startsWith('video/');
+      if (file.type.startsWith('image/')) {
+        file = await compressImageToWebp(file);
+      }
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const res = await fetch('/api/admin/upload/', { method: 'POST', body: fd });
       const data = await res.json();
       if (res.ok && data.url) {
-        const isVid = fieldName === 'img' && (file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(data.url));
         setNewFish((prev) => ({
           ...prev,
           [fieldName]: data.url,
-          ...(fieldName === 'img' ? { is_video: isVid } : {}),
+          ...(fieldName === 'img' ? { is_video: isVid || /\.(mp4|webm|mov)$/i.test(data.url) } : {}),
         }));
+        showToast('Media berhasil diupload!');
       } else {
         showToast(data.error || 'Gagal mengupload media ikan.');
       }
@@ -319,6 +407,7 @@ export default function AdminRakPage() {
       showToast('Gagal mengupload media ikan.');
     } finally {
       setUploadingFishSlot(null);
+      e.target.value = '';
     }
   };
 
@@ -724,7 +813,7 @@ export default function AdminRakPage() {
                   onClick={() => setSlotTab('create')}
                 >
                   <i className="fas fa-plus-circle" />
-                  <span>Tambah Stok Baru</span>
+                  <span>{newFish.id ? 'Edit Produk Slot Ini' : 'Tambah Stok Baru'}</span>
                 </button>
                 <button
                   type="button"
@@ -968,7 +1057,13 @@ export default function AdminRakPage() {
                     disabled={assigning || uploadingFishSlot !== null}
                   >
                     <i className={assigning ? 'fas fa-spinner fa-spin' : 'fas fa-save'} />
-                    <span>{assigning ? 'Menyimpan...' : `Simpan Stok & Pasang di Slot ${slotModal.slot.code}`}</span>
+                    <span>
+                      {assigning
+                        ? 'Menyimpan...'
+                        : newFish.id
+                          ? `Simpan Perubahan Produk (${slotModal.slot.code})`
+                          : `Simpan Stok & Pasang di Slot ${slotModal.slot.code}`}
+                    </span>
                   </button>
                 </form>
               ) : (
