@@ -2471,7 +2471,7 @@ export default function AdminPage() {
                                             >
                                                 <option value="NONE">— Tidak di Rak Virtual —</option>
                                                 {RACK_KEYS.map((rk) => (
-                                                    <option key={rk} value={rk}>{RACKS_META[rk].name} ({RACKS_META[rk].priceRange})</option>
+                                                    <option key={rk} value={rk}>{RACKS_META[rk].name}</option>
                                                 ))}
                                             </select>
                                         </div>
@@ -2493,7 +2493,7 @@ export default function AdminPage() {
                                                         .filter((s) => !occupied.has(s.code))
                                                         .map((s) => (
                                                             <option key={s.code} value={s.code}>
-                                                                {s.code} · Baris {s.row} ({s.tierLabel})
+                                                                {s.code} · Baris {s.row}
                                                             </option>
                                                         ));
                                                 })()}
