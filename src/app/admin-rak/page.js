@@ -28,8 +28,22 @@ export default function AdminRakPage() {
 
   // Quick Assign Modal
   const [slotModal, setSlotModal] = useState(null); // { slot, product }
+  const [slotTab, setSlotTab] = useState('create'); // 'create' | 'existing'
   const [searchFish, setSearchFish] = useState('');
   const [assigning, setAssigning] = useState(false);
+  const [uploadingFishImg, setUploadingFishImg] = useState(false);
+  const [newFish, setNewFish] = useState({
+    code: '',
+    variant: '',
+    category: 'Grade B',
+    gender: 'Jantan',
+    age: '',
+    size: 'M',
+    price: '',
+    stock: 1,
+    img: '',
+    is_video: false,
+  });
 
   const showToast = (msg) => {
     setToast(msg);
@@ -244,6 +258,82 @@ export default function AdminRakPage() {
         setSlotModal(null);
         await loadData();
       }
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const openSlotModal = (slot, product) => {
+    const defaultCategory =
+      selectedRack === 'RAK_PERTADEX'
+        ? 'Kolektor'
+        : selectedRack === 'RAK_3_METER'
+          ? 'Grade B'
+          : 'Grade C';
+    setNewFish({
+      code: slot.code,
+      variant: '',
+      category: defaultCategory,
+      gender: 'Jantan',
+      age: '',
+      size: 'M',
+      price: slot.tierPrice ? String(slot.tierPrice) : '',
+      stock: 1,
+      img: '',
+      is_video: false,
+    });
+    setSlotTab('create');
+    setSearchFish('');
+    setSlotModal({ slot, product: product || null });
+  };
+
+  const handleUploadNewFishMedia = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingFishImg(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (res.ok && data.url) {
+        const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(data.url);
+        setNewFish((prev) => ({ ...prev, img: data.url, is_video: isVid }));
+      } else {
+        showToast(data.error || 'Gagal mengupload media ikan.');
+      }
+    } catch {
+      showToast('Gagal mengupload media ikan.');
+    } finally {
+      setUploadingFishImg(false);
+    }
+  };
+
+  const handleCreateAndAssign = async (e) => {
+    e.preventDefault();
+    if (!slotModal) return;
+    setAssigning(true);
+    try {
+      const res = await fetch('/api/admin/racks/', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_and_assign',
+          rack_name: selectedRack,
+          slot_code: slotModal.slot.code,
+          ...newFish,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(`Stok baru "${newFish.variant}" ditambahkan & dipasang di slot ${slotModal.slot.code}!`);
+        setSlotModal(null);
+        await loadData();
+      } else {
+        showToast(data.error || 'Gagal menambahkan stok ikan.');
+      }
+    } catch {
+      showToast('Gagal menghubungi server.');
     } finally {
       setAssigning(false);
     }
@@ -543,10 +633,7 @@ export default function AdminRakPage() {
                               key={slot.code}
                               type="button"
                               className={`rk-slot ${stateClass} admin-clickable`}
-                              onClick={() => {
-                                setSlotModal({ slot, product: product || null });
-                                setSearchFish('');
-                              }}
+                              onClick={() => openSlotModal(slot, product)}
                               title={`Klik untuk atur slot ${slot.code}`}
                             >
                               <span className="rk-slot-code">{slot.code}</span>
@@ -647,76 +734,247 @@ export default function AdminRakPage() {
                 </div>
               )}
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: '#d4d4d8' }}>
-                  {slotModal.product ? 'Ganti dengan Ikan Lain dari Stok:' : 'Pilih Ikan dari Database Stok:'}
-                </label>
-                <input
-                  type="text"
-                  value={searchFish}
-                  onChange={(e) => setSearchFish(e.target.value)}
-                  placeholder="Cari kode ikan, jenis, grade, atau harga..."
-                  style={{
-                    width: '100%',
-                    padding: '9px 11px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(255,255,255,0.16)',
-                    background: '#18181b',
-                    color: '#ffffff',
-                    fontSize: '12.5px',
-                    marginBottom: '10px',
-                  }}
-                />
-                <div style={{ maxHeight: '260px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {filteredProducts.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '18px', fontSize: '12px', color: '#71717a' }}>
-                      Tidak ada stok ikan yang cocok.
-                    </div>
-                  ) : (
-                    filteredProducts.slice(0, 40).map((p) => {
-                      const alreadyElsewhere = p.rack_name && p.rack_name !== 'NONE' && p.slot_code;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          disabled={assigning}
-                          onClick={() => handleQuickAssign(p.id)}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '10px',
-                            padding: '8px 10px',
-                            borderRadius: '8px',
-                            background: '#18181b',
-                            border: '1px solid rgba(255,255,255,0.1)',
-                            color: '#f4f4f5',
-                            textAlign: 'left',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <img
-                            src={p.img || '/logo-cansbetta.jpg'}
-                            alt=""
-                            style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0 }}
-                          />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: '12.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {p.variant || p.code}
-                            </div>
-                            <div style={{ fontSize: '11px', color: '#a1a1aa' }}>
-                              {p.code} · {formatRp(p.price)}
-                              {alreadyElsewhere ? ` · Di ${RACKS_META[p.rack_name]?.shortName || p.rack_name} (${p.slot_code})` : ''}
-                            </div>
-                          </div>
-                          <span style={{ fontSize: '11px', fontWeight: 700, color: '#34d399', flexShrink: 0 }}>
-                            Pasang →
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
+              {/* Switcher: Tambah Stok Baru Langsung vs Pilih dari Stok Existing */}
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
+                <button
+                  type="button"
+                  className={`rk-btn ${slotTab === 'create' ? 'rk-btn-primary' : ''}`}
+                  style={{ flex: 1, fontSize: '12px' }}
+                  onClick={() => setSlotTab('create')}
+                >
+                  <i className="fas fa-plus-circle" />
+                  <span>Tambah Stok Baru</span>
+                </button>
+                <button
+                  type="button"
+                  className={`rk-btn ${slotTab === 'existing' ? 'rk-btn-primary' : ''}`}
+                  style={{ flex: 1, fontSize: '12px' }}
+                  onClick={() => setSlotTab('existing')}
+                >
+                  <i className="fas fa-database" />
+                  <span>Pilih dari Stok ({products.length})</span>
+                </button>
               </div>
+
+              {slotTab === 'create' ? (
+                <form onSubmit={handleCreateAndAssign} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>
+                      Foto / Video Ikan
+                    </label>
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                      {newFish.img && (
+                        newFish.is_video ? (
+                          <video src={newFish.img} muted style={{ width: '56px', height: '56px', borderRadius: '8px', objectFit: 'cover', background: '#000' }} />
+                        ) : (
+                          <img src={newFish.img} alt="Preview" style={{ width: '56px', height: '56px', borderRadius: '8px', objectFit: 'cover', background: '#000' }} />
+                        )
+                      )}
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <input
+                          type="file"
+                          accept="image/*,video/*"
+                          disabled={uploadingFishImg}
+                          onChange={handleUploadNewFishMedia}
+                          style={{ fontSize: '11.5px', color: '#d4d4d8' }}
+                        />
+                        <input
+                          type="text"
+                          value={newFish.img}
+                          onChange={(e) => setNewFish({ ...newFish, img: e.target.value })}
+                          placeholder={uploadingFishImg ? 'Mengupload...' : 'Atau tempel URL foto/video...'}
+                          style={{ width: '100%', padding: '7px 9px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '8px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Kode Ikan *</label>
+                      <input
+                        type="text"
+                        required
+                        value={newFish.code}
+                        onChange={(e) => setNewFish({ ...newFish, code: e.target.value })}
+                        placeholder="P-01"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Nama / Jenis Ikan *</label>
+                      <input
+                        type="text"
+                        required
+                        value={newFish.variant}
+                        onChange={(e) => setNewFish({ ...newFish, variant: e.target.value })}
+                        placeholder="Contoh: Plakat Koi Galaxy"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Harga Jual (Rp) *</label>
+                      <input
+                        type="number"
+                        required
+                        min="1000"
+                        step="1000"
+                        value={newFish.price}
+                        onChange={(e) => setNewFish({ ...newFish, price: e.target.value })}
+                        placeholder="Contoh: 25000"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Kategori / Kelas</label>
+                      <select
+                        value={newFish.category}
+                        onChange={(e) => setNewFish({ ...newFish, category: e.target.value })}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
+                      >
+                        <option value="Grade A">Grade A</option>
+                        <option value="Grade B">Grade B</option>
+                        <option value="Grade C">Grade C</option>
+                        <option value="Kolektor">Kolektor</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 0.8fr 0.7fr', gap: '8px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Kelamin</label>
+                      <select
+                        value={newFish.gender}
+                        onChange={(e) => setNewFish({ ...newFish, gender: e.target.value })}
+                        style={{ width: '100%', padding: '8px 8px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
+                      >
+                        <option value="Jantan">Jantan</option>
+                        <option value="Betina">Betina</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Umur</label>
+                      <input
+                        type="text"
+                        value={newFish.age}
+                        onChange={(e) => setNewFish({ ...newFish, age: e.target.value })}
+                        placeholder="4 Bln"
+                        style={{ width: '100%', padding: '8px 8px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Ukuran</label>
+                      <select
+                        value={newFish.size}
+                        onChange={(e) => setNewFish({ ...newFish, size: e.target.value })}
+                        style={{ width: '100%', padding: '8px 8px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
+                      >
+                        <option value="S">S</option>
+                        <option value="S+">S+</option>
+                        <option value="M-">M-</option>
+                        <option value="M">M</option>
+                        <option value="M+">M+</option>
+                        <option value="L">L</option>
+                        <option value="Giant">Giant</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Stok</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={newFish.stock}
+                        onChange={(e) => setNewFish({ ...newFish, stock: parseInt(e.target.value, 10) || 1 })}
+                        style={{ width: '100%', padding: '8px 8px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="rk-btn rk-btn-primary"
+                    style={{ width: '100%', padding: '11px', marginTop: '4px' }}
+                    disabled={assigning || uploadingFishImg}
+                  >
+                    <i className={assigning ? 'fas fa-spinner fa-spin' : 'fas fa-save'} />
+                    <span>{assigning ? 'Menyimpan...' : `Simpan Stok & Pasang di Slot ${slotModal.slot.code}`}</span>
+                  </button>
+                </form>
+              ) : (
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: '#d4d4d8' }}>
+                    {slotModal.product ? 'Ganti dengan Ikan Lain dari Stok:' : 'Pilih Ikan dari Database Stok:'}
+                  </label>
+                  <input
+                    type="text"
+                    value={searchFish}
+                    onChange={(e) => setSearchFish(e.target.value)}
+                    placeholder="Cari kode ikan, jenis, grade, atau harga..."
+                    style={{
+                      width: '100%',
+                      padding: '9px 11px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(255,255,255,0.16)',
+                      background: '#18181b',
+                      color: '#ffffff',
+                      fontSize: '12.5px',
+                      marginBottom: '10px',
+                    }}
+                  />
+                  <div style={{ maxHeight: '260px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {filteredProducts.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '18px', fontSize: '12px', color: '#71717a' }}>
+                        Tidak ada stok ikan yang cocok.
+                      </div>
+                    ) : (
+                      filteredProducts.slice(0, 40).map((p) => {
+                        const alreadyElsewhere = p.rack_name && p.rack_name !== 'NONE' && p.slot_code;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            disabled={assigning}
+                            onClick={() => handleQuickAssign(p.id)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '10px',
+                              padding: '8px 10px',
+                              borderRadius: '8px',
+                              background: '#18181b',
+                              border: '1px solid rgba(255,255,255,0.1)',
+                              color: '#f4f4f5',
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <img
+                              src={p.img || '/logo-cansbetta.jpg'}
+                              alt=""
+                              style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0 }}
+                            />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontWeight: 700, fontSize: '12.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {p.variant || p.code}
+                              </div>
+                              <div style={{ fontSize: '11px', color: '#a1a1aa' }}>
+                                {p.code} · {formatRp(p.price)}
+                                {alreadyElsewhere ? ` · Di ${RACKS_META[p.rack_name]?.shortName || p.rack_name} (${p.slot_code})` : ''}
+                              </div>
+                            </div>
+                            <span style={{ fontSize: '11px', fontWeight: 700, color: '#34d399', flexShrink: 0 }}>
+                              Pasang →
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

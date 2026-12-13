@@ -145,6 +145,45 @@ export async function PATCH(request) {
       return NextResponse.json({ success: true });
     }
 
+    if (action === 'create_and_assign') {
+      const rack_name = String(body.rack_name || '').trim();
+      const slot_code = String(body.slot_code || '').trim().toUpperCase();
+      const variant = String(body.variant || '').trim();
+      const code = String(body.code || slot_code).trim();
+      const category = String(body.category || 'Grade B').trim();
+      const gender = String(body.gender || 'Jantan').trim();
+      const age = String(body.age || '').trim();
+      const size = String(body.size || 'M').trim();
+      const stock = Math.max(1, parseInt(body.stock, 10) || 1);
+      const price = Math.max(0, parseInt(body.price, 10) || 0);
+      const img = String(body.img || '').trim();
+      const img2 = String(body.img2 || '').trim();
+      const is_video = body.is_video || /\.(mp4|webm|mov)(\?|$)/i.test(img) ? 1 : 0;
+      const shopee = String(body.shopee || 'https://wa.me/6285700846152').trim();
+
+      if (!RACK_KEYS.includes(rack_name) || !slot_code || !variant || price <= 0) {
+        return NextResponse.json(
+          { error: 'Nama/Jenis Ikan, Harga (> 0), Rak, dan Slot wajib diisi.' },
+          { status: 400 }
+        );
+      }
+
+      // Lepas ikan lama di slot ini jika ada
+      await execute(
+        "UPDATE products SET rack_name = 'NONE', slot_code = NULL WHERE rack_name = ? AND slot_code = ?",
+        [rack_name, slot_code]
+      );
+
+      const resInsert = await execute(
+        `INSERT INTO products
+         (code, category, variant, gender, age, size, stock, price, shopee, img, img2, is_video, is_available, rack_name, slot_code)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        [code, category, variant, gender, age || '-', size, stock, price, shopee, img || null, img2 || null, is_video, rack_name, slot_code]
+      );
+
+      return NextResponse.json({ success: true, id: resInsert.insertId });
+    }
+
     if (action === 'toggle_sold') {
       const product_id = Number(body.product_id);
       const is_available = body.is_available ? 1 : 0;
