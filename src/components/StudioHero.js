@@ -194,9 +194,7 @@ export default function StudioHero() {
               <div className="ed-hero-caption" style={{ zIndex: 5, flexWrap: 'wrap', gap: '8px' }}>
                 <span className="ed-hero-caption-left">
                   <i className="fas fa-th" style={{ fontSize: '10px', color: '#fbbf24' }} />
-                  <span>
-                    {activeMeta.name} · {activeMeta.priceRange}
-                  </span>
+                  <span>{activeMeta.name}</span>
                 </span>
 
                 <Link
@@ -215,7 +213,7 @@ export default function StudioHero() {
                     letterSpacing: '0.02em',
                   }}
                 >
-                  <span>Cek Soliter</span>
+                  <span>Cek Ikan</span>
                   <i className="fas fa-arrow-right" style={{ fontSize: '9.5px' }} />
                 </Link>
               </div>

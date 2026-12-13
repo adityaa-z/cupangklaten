@@ -264,15 +264,13 @@ function RackShowcaseContent() {
                         {meta.name}
                       </strong>
                       <span style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '11.5px', color: '#fbbf24', fontWeight: 700 }}>
-                        {meta.priceRange}
+                        Cek Ikan →
                       </span>
                     </div>
-                    <div style={{ fontSize: '12px', color: '#a1a1aa', lineHeight: 1.5 }}>
-                      {meta.description}
-                    </div>
-                    <div style={{ marginTop: '4px', fontSize: '11.5px', fontFamily: 'var(--font-mono), monospace', color: '#e4e4e7', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span>{meta.tierSummary}</span>
-                      <span style={{ color: '#fbbf24' }}>Buka Rak →</span>
+                    <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono), monospace', color: st.ready > 0 ? '#6ee7b7' : '#a1a1aa' }}>
+                      {st.ready > 0
+                        ? `${st.ready} Ready dari ${st.total} Slot`
+                        : `0 Ready dari ${st.total} Slot`}
                     </div>
                   </div>
                 </button>
@@ -290,13 +288,10 @@ function RackShowcaseContent() {
                 </button>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '15px', color: '#ffffff' }}>
-                    {activeMeta.name}{' '}
-                    <span style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '11.5px', color: '#fbbf24', marginLeft: '6px' }}>
-                      {activeMeta.priceRange}
-                    </span>
+                    {activeMeta.name}
                   </div>
                   <div style={{ fontSize: '11.5px', color: '#a1a1aa' }}>
-                    {activeMeta.tierSummary} · {rackStats[activeRack]?.ready || 0} Ready · {rackStats[activeRack]?.sold || 0} Terjual · {rackStats[activeRack]?.empty || 0} Kosong
+                    {rackStats[activeRack]?.ready || 0} Ready dari {activeMeta.totalSlots} Slot · {rackStats[activeRack]?.sold || 0} Terjual · {rackStats[activeRack]?.empty || 0} Kosong
                   </div>
                 </div>
               </div>
