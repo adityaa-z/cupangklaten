@@ -161,8 +161,6 @@ function RackShowcaseContent() {
     return [p.img, p.img2, p.img3, p.img4].filter(Boolean);
   }, [selectedSlotData]);
 
-  const overviewImage = configs.OVERVIEW?.image_url || '/rak/rak-3-meter.jpg';
-
   return (
     <div className="rk-page">
       <Navbar />
@@ -210,111 +208,77 @@ function RackShowcaseContent() {
             Memuat tampilan Virtual Rak &amp; stok terkini...
           </div>
         ) : activeRack === 'OVERVIEW' ? (
-          /* ─── LANGKAH 1: OVERVIEW GALERI & 3 HOTSPOT RAK ──────────────── */
-          <>
-            <div className="rk-panorama-wrap">
-              <img
-                src={overviewImage}
-                alt="Panorama Galeri Rak cans.betta x cupangklaten"
-                className="rk-panorama-img"
-              />
-              {RACK_KEYS.map((rk) => {
-                const meta = RACKS_META[rk];
-                const st = rackStats[rk] || { ready: 0, total: meta.totalSlots };
-                return (
-                  <button
-                    key={rk}
-                    type="button"
-                    className="rk-hotspot"
-                    style={{
-                      left: `${meta.hotspot.left}%`,
-                      top: `${meta.hotspot.top}%`,
-                      width: `${meta.hotspot.width}%`,
-                      height: `${meta.hotspot.height}%`,
-                    }}
-                    onClick={() => handleSelectRack(rk)}
-                  >
-                    <span className="rk-hotspot-title">{meta.name}</span>
-                    <span className="rk-hotspot-sub">{meta.priceRange}</span>
-                    <span className="rk-hotspot-pill">
-                      {st.ready} Ready / {st.total} Slot
+          /* ─── LANGKAH 1: PILIH RAK MASING-MASING ──────────────────────── */
+          <div className="rk-overview-grid">
+            {RACK_KEYS.map((rk) => {
+              const meta = RACKS_META[rk];
+              const st = rackStats[rk] || { ready: 0, sold: 0, total: meta.totalSlots };
+              const imgUrl = configs[rk]?.image_url || meta.defaultImage;
+              const isPremium = rk === 'RAK_PERTADEX';
+              return (
+                <button
+                  key={rk}
+                  type="button"
+                  className="rk-overview-card"
+                  onClick={() => handleSelectRack(rk)}
+                >
+                  <div className="rk-overview-card-media">
+                    <img src={imgUrl} alt={meta.name} loading="lazy" />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '10px',
+                        left: '10px',
+                        padding: '3px 9px',
+                        borderRadius: '999px',
+                        background: 'rgba(10, 10, 10, 0.82)',
+                        border: `1px solid ${isPremium ? 'rgba(251, 191, 36, 0.55)' : 'rgba(52, 211, 153, 0.5)'}`,
+                        color: isPremium ? '#fde68a' : '#6ee7b7',
+                        fontSize: '10.5px',
+                        fontFamily: 'var(--font-mono), monospace',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {meta.accountBadge}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="rk-overview-grid">
-              {RACK_KEYS.map((rk) => {
-                const meta = RACKS_META[rk];
-                const st = rackStats[rk] || { ready: 0, sold: 0, total: meta.totalSlots };
-                const imgUrl = configs[rk]?.image_url || meta.defaultImage;
-                const isPremium = rk === 'RAK_PERTADEX';
-                return (
-                  <button
-                    key={rk}
-                    type="button"
-                    className="rk-overview-card"
-                    onClick={() => handleSelectRack(rk)}
-                  >
-                    <div className="rk-overview-card-media">
-                      <img src={imgUrl} alt={meta.name} loading="lazy" />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: '10px',
-                          left: '10px',
-                          padding: '3px 9px',
-                          borderRadius: '999px',
-                          background: 'rgba(10, 10, 10, 0.82)',
-                          border: `1px solid ${isPremium ? 'rgba(251, 191, 36, 0.55)' : 'rgba(52, 211, 153, 0.5)'}`,
-                          color: isPremium ? '#fde68a' : '#6ee7b7',
-                          fontSize: '10.5px',
-                          fontFamily: 'var(--font-mono), monospace',
-                          fontWeight: 700,
-                        }}
-                      >
-                        {meta.accountBadge}
-                      </span>
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: '10px',
-                          right: '10px',
-                          padding: '3px 9px',
-                          borderRadius: '999px',
-                          background: 'rgba(16, 185, 129, 0.9)',
-                          color: '#052e16',
-                          fontSize: '10.5px',
-                          fontFamily: 'var(--font-mono), monospace',
-                          fontWeight: 800,
-                        }}
-                      >
-                        {st.ready} Ready · {st.total} Slot
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: '10px',
+                        right: '10px',
+                        padding: '3px 9px',
+                        borderRadius: '999px',
+                        background: 'rgba(16, 185, 129, 0.9)',
+                        color: '#052e16',
+                        fontSize: '10.5px',
+                        fontFamily: 'var(--font-mono), monospace',
+                        fontWeight: 800,
+                      }}
+                    >
+                      {st.ready} Ready · {st.total} Slot
+                    </span>
+                  </div>
+                  <div className="rk-overview-card-body">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <strong style={{ fontFamily: 'var(--font-serif), Georgia, serif', fontSize: '1.25rem' }}>
+                        {meta.name}
+                      </strong>
+                      <span style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '11.5px', color: '#fbbf24', fontWeight: 700 }}>
+                        {meta.priceRange}
                       </span>
                     </div>
-                    <div className="rk-overview-card-body">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                        <strong style={{ fontFamily: 'var(--font-serif), Georgia, serif', fontSize: '1.25rem' }}>
-                          {meta.name}
-                        </strong>
-                        <span style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '11.5px', color: '#fbbf24', fontWeight: 700 }}>
-                          {meta.priceRange}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '12px', color: '#a1a1aa', lineHeight: 1.5 }}>
-                        {meta.description}
-                      </div>
-                      <div style={{ marginTop: '4px', fontSize: '11.5px', fontFamily: 'var(--font-mono), monospace', color: '#e4e4e7', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span>{meta.tierSummary}</span>
-                        <span style={{ color: '#fbbf24' }}>Buka Rak →</span>
-                      </div>
+                    <div style={{ fontSize: '12px', color: '#a1a1aa', lineHeight: 1.5 }}>
+                      {meta.description}
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-          </>
+                    <div style={{ marginTop: '4px', fontSize: '11.5px', fontFamily: 'var(--font-mono), monospace', color: '#e4e4e7', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span>{meta.tierSummary}</span>
+                      <span style={{ color: '#fbbf24' }}>Buka Rak →</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         ) : (
           /* ─── LANGKAH 2: DETAIL RAK & GRID SOLITER INTERAKTIF ─────────── */
           <>

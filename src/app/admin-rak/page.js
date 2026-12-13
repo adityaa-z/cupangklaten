@@ -354,14 +354,6 @@ export default function AdminRakPage() {
                   <span>{RACKS_META[rk].name}</span>
                 </button>
               ))}
-              <button
-                type="button"
-                className={`rk-tab ${selectedRack === 'OVERVIEW' ? 'active' : ''}`}
-                onClick={() => setSelectedRack('OVERVIEW')}
-              >
-                <i className="fas fa-image" />
-                <span>Foto Panorama Overview</span>
-              </button>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '18px', alignItems: 'start' }}>
