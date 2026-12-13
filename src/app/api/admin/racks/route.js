@@ -156,8 +156,12 @@ export async function PATCH(request) {
       const size = String(body.size || 'M').trim();
       const stock = Math.max(1, parseInt(body.stock, 10) || 1);
       const price = Math.max(0, parseInt(body.price, 10) || 0);
+      const parsedMax = parseInt(body.price_max, 10);
+      const price_max = !isNaN(parsedMax) && parsedMax > price ? parsedMax : null;
       const img = String(body.img || '').trim();
       const img2 = String(body.img2 || '').trim();
+      const img3 = String(body.img3 || '').trim();
+      const img4 = String(body.img4 || '').trim();
       const is_video = body.is_video || /\.(mp4|webm|mov)(\?|$)/i.test(img) ? 1 : 0;
       const shopee = String(body.shopee || 'https://wa.me/6285700846152').trim();
 
@@ -176,9 +180,9 @@ export async function PATCH(request) {
 
       const resInsert = await execute(
         `INSERT INTO products
-         (code, category, variant, gender, age, size, stock, price, shopee, img, img2, is_video, is_available, rack_name, slot_code)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-        [code, category, variant, gender, age || '-', size, stock, price, shopee, img || null, img2 || null, is_video, rack_name, slot_code]
+         (code, category, variant, gender, age, size, stock, price, price_max, shopee, img, img2, img3, img4, is_video, is_available, rack_name, slot_code)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        [code, category, variant, gender, age || '-', size, stock, price, price_max, shopee, img || null, img2 || null, img3 || null, img4 || null, is_video, rack_name, slot_code]
       );
 
       return NextResponse.json({ success: true, id: resInsert.insertId });

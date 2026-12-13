@@ -31,7 +31,7 @@ export default function AdminRakPage() {
   const [slotTab, setSlotTab] = useState('create'); // 'create' | 'existing'
   const [searchFish, setSearchFish] = useState('');
   const [assigning, setAssigning] = useState(false);
-  const [uploadingFishImg, setUploadingFishImg] = useState(false);
+  const [uploadingFishSlot, setUploadingFishSlot] = useState(null); // 'img' | 'img2' | 'img3' | 'img4' | null
   const [newFish, setNewFish] = useState({
     code: '',
     variant: '',
@@ -40,8 +40,13 @@ export default function AdminRakPage() {
     age: '',
     size: 'M',
     price: '',
+    price_max: '',
     stock: 1,
+    shopee: 'https://wa.me/6285700846152',
     img: '',
+    img2: '',
+    img3: '',
+    img4: '',
     is_video: false,
   });
 
@@ -278,8 +283,13 @@ export default function AdminRakPage() {
       age: '',
       size: 'M',
       price: slot.tierPrice ? String(slot.tierPrice) : '',
+      price_max: '',
       stock: 1,
+      shopee: 'https://wa.me/6285700846152',
       img: '',
+      img2: '',
+      img3: '',
+      img4: '',
       is_video: false,
     });
     setSlotTab('create');
@@ -287,25 +297,29 @@ export default function AdminRakPage() {
     setSlotModal({ slot, product: product || null });
   };
 
-  const handleUploadNewFishMedia = async (e) => {
+  const handleUploadNewFishMedia = async (e, fieldName) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUploadingFishImg(true);
+    setUploadingFishSlot(fieldName);
     try {
       const fd = new FormData();
       fd.append('file', file);
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (res.ok && data.url) {
-        const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(data.url);
-        setNewFish((prev) => ({ ...prev, img: data.url, is_video: isVid }));
+        const isVid = fieldName === 'img' && (file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(data.url));
+        setNewFish((prev) => ({
+          ...prev,
+          [fieldName]: data.url,
+          ...(fieldName === 'img' ? { is_video: isVid } : {}),
+        }));
       } else {
         showToast(data.error || 'Gagal mengupload media ikan.');
       }
     } catch {
       showToast('Gagal mengupload media ikan.');
     } finally {
-      setUploadingFishImg(false);
+      setUploadingFishSlot(null);
     }
   };
 
@@ -758,38 +772,75 @@ export default function AdminRakPage() {
 
               {slotTab === 'create' ? (
                 <form onSubmit={handleCreateAndAssign} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {/* 4 Slot Upload Foto / Video (Sama seperti menu Produk) */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>
-                      Foto / Video Ikan
+                    <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '6px', fontWeight: 600 }}>
+                      Media Ikan (Maks. 4 Foto · Slot 1 bisa Foto / Video)
                     </label>
-                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                      {newFish.img && (
-                        newFish.is_video ? (
-                          <video src={newFish.img} muted style={{ width: '56px', height: '56px', borderRadius: '8px', objectFit: 'cover', background: '#000' }} />
-                        ) : (
-                          <img src={newFish.img} alt="Preview" style={{ width: '56px', height: '56px', borderRadius: '8px', objectFit: 'cover', background: '#000' }} />
-                        )
-                      )}
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <input
-                          type="file"
-                          accept="image/*,video/*"
-                          disabled={uploadingFishImg}
-                          onChange={handleUploadNewFishMedia}
-                          style={{ fontSize: '11.5px', color: '#d4d4d8' }}
-                        />
-                        <input
-                          type="text"
-                          value={newFish.img}
-                          onChange={(e) => setNewFish({ ...newFish, img: e.target.value })}
-                          placeholder={uploadingFishImg ? 'Mengupload...' : 'Atau tempel URL foto/video...'}
-                          style={{ width: '100%', padding: '7px 9px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
-                        />
-                      </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+                      {[
+                        { field: 'img', label: 'Utama (Foto/Video)', accept: 'image/*,video/*' },
+                        { field: 'img2', label: 'Foto 2 (Opsional)', accept: 'image/*' },
+                        { field: 'img3', label: 'Foto 3 (Opsional)', accept: 'image/*' },
+                        { field: 'img4', label: 'Foto 4 (Opsional)', accept: 'image/*' },
+                      ].map((m) => {
+                        const val = newFish[m.field];
+                        const isBusy = uploadingFishSlot === m.field;
+                        return (
+                          <div
+                            key={m.field}
+                            style={{
+                              padding: '8px',
+                              borderRadius: '8px',
+                              background: '#18181b',
+                              border: '1px solid rgba(255,255,255,0.12)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '6px',
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#a1a1aa' }}>{m.label}</span>
+                              {val && (
+                                <button
+                                  type="button"
+                                  onClick={() => setNewFish((prev) => ({ ...prev, [m.field]: '', ...(m.field === 'img' ? { is_video: false } : {}) }))}
+                                  style={{ background: 'rgba(239,68,68,0.85)', color: '#fff', border: 'none', borderRadius: '4px', padding: '1px 6px', fontSize: '10px', cursor: 'pointer' }}
+                                >
+                                  Hapus
+                                </button>
+                              )}
+                            </div>
+                            {val && (
+                              <div style={{ width: '100%', height: '64px', borderRadius: '6px', overflow: 'hidden', background: '#09090b' }}>
+                                {m.field === 'img' && newFish.is_video ? (
+                                  <video src={val} muted style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                ) : (
+                                  <img src={val} alt={m.label} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                )}
+                              </div>
+                            )}
+                            <input
+                              type="file"
+                              accept={m.accept}
+                              disabled={uploadingFishSlot !== null}
+                              onChange={(e) => handleUploadNewFishMedia(e, m.field)}
+                              style={{ fontSize: '10.5px', color: '#d4d4d8', width: '100%' }}
+                            />
+                            <input
+                              type="text"
+                              value={val || ''}
+                              onChange={(e) => setNewFish((prev) => ({ ...prev, [m.field]: e.target.value }))}
+                              placeholder={isBusy ? 'Mengupload...' : 'Atau paste URL...'}
+                              style={{ width: '100%', padding: '5px 7px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.14)', background: '#121214', color: '#fff', fontSize: '11px' }}
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Kode Ikan *</label>
                       <input
@@ -797,39 +848,12 @@ export default function AdminRakPage() {
                         required
                         value={newFish.code}
                         onChange={(e) => setNewFish({ ...newFish, code: e.target.value })}
-                        placeholder="P-01"
+                        placeholder="Contoh: P-01"
                         style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
                       />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Nama / Jenis Ikan *</label>
-                      <input
-                        type="text"
-                        required
-                        value={newFish.variant}
-                        onChange={(e) => setNewFish({ ...newFish, variant: e.target.value })}
-                        placeholder="Contoh: Plakat Koi Galaxy"
-                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Harga Jual (Rp) *</label>
-                      <input
-                        type="number"
-                        required
-                        min="1000"
-                        step="1000"
-                        value={newFish.price}
-                        onChange={(e) => setNewFish({ ...newFish, price: e.target.value })}
-                        placeholder="Contoh: 25000"
-                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Kategori / Kelas</label>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Kelas / Kategori</label>
                       <select
                         value={newFish.category}
                         onChange={(e) => setNewFish({ ...newFish, category: e.target.value })}
@@ -843,30 +867,52 @@ export default function AdminRakPage() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 0.8fr 0.7fr', gap: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 0.7fr', gap: '8px' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Kelamin</label>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Nama / Jenis &amp; Warna Ikan *</label>
+                      <input
+                        type="text"
+                        required
+                        value={newFish.variant}
+                        onChange={(e) => setNewFish({ ...newFish, variant: e.target.value })}
+                        placeholder="Contoh: Plakat Multicolour, Halfmoon Red"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Gender</label>
                       <select
                         value={newFish.gender}
                         onChange={(e) => setNewFish({ ...newFish, gender: e.target.value })}
-                        style={{ width: '100%', padding: '8px 8px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
+                        style={{ width: '100%', padding: '8px 8px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
                       >
                         <option value="Jantan">Jantan</option>
                         <option value="Betina">Betina</option>
                       </select>
                     </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 0.7fr', gap: '8px' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Umur</label>
-                      <input
-                        type="text"
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Usia</label>
+                      <select
                         value={newFish.age}
                         onChange={(e) => setNewFish({ ...newFish, age: e.target.value })}
-                        placeholder="4 Bln"
                         style={{ width: '100%', padding: '8px 8px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
-                      />
+                      >
+                        <option value="">Pilih...</option>
+                        <option value="3 Bulan">3 Bulan</option>
+                        <option value="3.5 Bulan">3.5 Bulan</option>
+                        <option value="4 Bulan">4 Bulan</option>
+                        <option value="4.5 Bulan">4.5 Bulan</option>
+                        <option value="5 Bulan">5 Bulan</option>
+                        <option value="5.5 Bulan">5.5 Bulan</option>
+                        <option value="6 Bulan">6 Bulan</option>
+                        <option value="6+ Bulan">6+ Bulan</option>
+                      </select>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Ukuran</label>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Size</label>
                       <select
                         value={newFish.size}
                         onChange={(e) => setNewFish({ ...newFish, size: e.target.value })}
@@ -893,11 +939,66 @@ export default function AdminRakPage() {
                     </div>
                   </div>
 
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Harga Mulai Dari (Rp) *</label>
+                      <input
+                        type="number"
+                        required
+                        min="1000"
+                        step="1000"
+                        value={newFish.price}
+                        onChange={(e) => setNewFish({ ...newFish, price: e.target.value })}
+                        placeholder="50000"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#d4d4d8', marginBottom: '4px' }}>Sampai Harga (Rp) (Opsional)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1000"
+                        value={newFish.price_max}
+                        onChange={(e) => setNewFish({ ...newFish, price_max: e.target.value })}
+                        placeholder="Kosongkan jika 1 harga"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12.5px' }}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: '#a1a1aa', marginTop: '-4px' }}>
+                    Preview kisaran harga:{' '}
+                    <strong style={{ color: '#34d399' }}>
+                      {formatRp(newFish.price || 0)}
+                      {Number(newFish.price_max) > Number(newFish.price) ? ` – ${formatRp(newFish.price_max)}` : ''}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <label style={{ fontSize: '11.5px', color: '#d4d4d8' }}>Link Checkout (Shopee / WA)</label>
+                      <button
+                        type="button"
+                        onClick={() => setNewFish({ ...newFish, shopee: 'https://wa.me/6285700846152' })}
+                        style={{ background: '#16a34a', color: '#fff', border: 'none', borderRadius: '5px', padding: '2px 7px', fontSize: '10.5px', cursor: 'pointer', fontWeight: 700 }}
+                      >
+                        <i className="fab fa-whatsapp" style={{ marginRight: '4px' }} />Pakai WA Admin
+                      </button>
+                    </div>
+                    <input
+                      type="url"
+                      value={newFish.shopee}
+                      onChange={(e) => setNewFish({ ...newFish, shopee: e.target.value })}
+                      placeholder="https://wa.me/6285700846152 atau https://shopee.co.id/..."
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.16)', background: '#18181b', color: '#fff', fontSize: '12px' }}
+                    />
+                  </div>
+
                   <button
                     type="submit"
                     className="rk-btn rk-btn-primary"
                     style={{ width: '100%', padding: '11px', marginTop: '4px' }}
-                    disabled={assigning || uploadingFishImg}
+                    disabled={assigning || uploadingFishSlot !== null}
                   >
                     <i className={assigning ? 'fas fa-spinner fa-spin' : 'fas fa-save'} />
                     <span>{assigning ? 'Menyimpan...' : `Simpan Stok & Pasang di Slot ${slotModal.slot.code}`}</span>
