@@ -23,7 +23,6 @@ export default function AdminRakPage() {
   const [draft, setDraft] = useState(null);
   const [savingConfig, setSavingConfig] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [seeding, setSeeding] = useState(false);
   const [toast, setToast] = useState('');
 
   // Quick Assign Modal
@@ -353,28 +352,6 @@ export default function AdminRakPage() {
     }
   };
 
-  const handleSeedDemo = async () => {
-    setSeeding(true);
-    try {
-      const res = await fetch('/api/admin/racks/', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'seed_demo' }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        showToast(
-          data.assignedCount > 0
-            ? `Berhasil mengisi ${data.assignedCount} slot contoh di Virtual Rak!`
-            : 'Slot contoh sudah terisi sebelumnya.'
-        );
-        await loadData();
-      }
-    } finally {
-      setSeeding(false);
-    }
-  };
-
   return (
     <div className="rk-page">
       <Navbar />
@@ -389,16 +366,6 @@ export default function AdminRakPage() {
             <h1 className="rk-title" style={{ marginBottom: '2px' }}>Admin Virtual Rak</h1>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="rk-btn"
-              onClick={handleSeedDemo}
-              disabled={seeding || unauthorized}
-              title="Hubungkan otomatis beberapa stok ikan ke slot contoh di 3 rak"
-            >
-              <i className={seeding ? 'fas fa-spinner fa-spin' : 'fas fa-magic'} />
-              <span>Isi Slot Contoh</span>
-            </button>
             <Link href="/rak" className="rk-btn">
               <i className="fas fa-eye" />
               <span>Lihat Halaman /rak</span>
