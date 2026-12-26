@@ -101,12 +101,14 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
   const [submitting, setSubmitting] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 
-  // Simulasi Tambah Pinjaman Baru
+  // Simulasi Tambah Pinjaman Baru (tertutup otomatis bila sudah punya >= 2 cicilan aktif agar tidak dobel hitung)
+  const [simOpen, setSimOpen] = useState(false);
   const [loanSim, setLoanSim] = useState({
-    receivedAmount: '1990000',
-    monthlyInstallment: '249000',
+    receivedAmount: '',
+    monthlyInstallment: '',
     tenorMonths: '12',
   });
+  const [guideFundAmount, setGuideFundAmount] = useState('1990000');
 
   // Pembagi Toples / Amplop Pemasukan Harian
   const [dailyJarInput, setDailyJarInput] = useState('100000');
@@ -813,249 +815,237 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
         </section>
       </div>
 
-      {/* ─── 4. SIMULASI TAMBAH PINJAMAN BARU (CEK KUAT / TIDAKNYA OMZET) ── */}
-      <section className="form-panel">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
-          <div>
-            <h3 className="panel-title" style={{ marginBottom: '3px', borderBottom: 'none', paddingBottom: 0 }}>
-              <i className="fas fa-calculator" style={{ color: '#f59e0b' }} /> Simulasi Tambah Pinjaman Baru
-            </h3>
-            <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8' }}>
-              Uji dulu sebelum mengambil pinjaman baru — lihat langsung perubahan beban wajib, BEP bulanan/mingguan, dan bunga total.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn-submit"
-            style={{ width: 'auto', padding: '0.45rem 0.9rem', fontSize: '0.78rem', background: '#f59e0b', color: '#0f172a' }}
-            onClick={() => {
-              setEditingObl(null);
-              setNewOblForm({
-                name: 'Pinjaman Baru',
-                total_amount: String(loanSimResult.totalPayback || ''),
-                paid_amount: '0',
-                monthly_installment: String(loanSimResult.monthly || ''),
-                tenor_months: String(loanSimResult.tenor || 12),
-                due_date: '',
-                notes: `Dana diterima ${formatRp(loanSimResult.received)}, bunga/biaya ${formatRp(loanSimResult.totalInterest)}`,
-                record_as_cash_in: true,
-                tanggal: getTodayWib(),
-                segmen: 'showroom',
-              });
-              setNewOblModal('CICILAN_UTANG');
-            }}
-          >
-            <i className="fas fa-plus" /> Jadikan Cicilan Aktif
-          </button>
-        </div>
+      {/* ─── 4. PANDUAN PEMBAGIAN DANA CAIR & CHECKLIST EKSEKUSI 30 HARI ─── */}
+      {(() => {
+        const rec = Math.max(0, Number(guideFundAmount) || 0);
+        const modalKulak = Math.min(rec, metrics.stockBenchmark.totalModalNonKontes);
+        const danaDaruratCicilan = Math.min(Math.max(0, rec - modalKulak), metrics.breakdown.activeCicilanMonthly);
+        const kasOperasionalAwal = Math.max(0, rec - modalKulak - danaDaruratCicilan);
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label style={{ fontSize: '0.75rem' }}>Dana Diterima (Rp)</label>
-            <input
-              className="form-control"
-              type="number"
-              min="0"
-              value={loanSim.receivedAmount}
-              onChange={(e) => setLoanSim({ ...loanSim, receivedAmount: e.target.value })}
-            />
-          </div>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label style={{ fontSize: '0.75rem' }}>Cicilan / Bulan (Rp)</label>
-            <input
-              className="form-control"
-              type="number"
-              min="0"
-              value={loanSim.monthlyInstallment}
-              onChange={(e) => setLoanSim({ ...loanSim, monthlyInstallment: e.target.value })}
-            />
-          </div>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label style={{ fontSize: '0.75rem' }}>Tenor (Bulan)</label>
-            <input
-              className="form-control"
-              type="number"
-              min="1"
-              value={loanSim.tenorMonths}
-              onChange={(e) => setLoanSim({ ...loanSim, tenorMonths: e.target.value })}
-            />
-          </div>
-        </div>
+        const checklistItems = [
+          {
+            id: 'c1',
+            title: `Hari 1: Kunci Dana Darurat Cicilan (${formatRp(danaDaruratCicilan)})`,
+            desc: 'Pisahkan langsung di rekening/amplop terpisah khusus jaga-jaga bulan sepi. Jangan dicampur kas harian.',
+          },
+          {
+            id: 'c2',
+            title: `Hari 1–3: Kulak Isi Penuh Rak Non-Kontes (${formatRp(modalKulak)})`,
+            desc: `Rak Putih ${config.rak_putih_qty} ekor (maks ${formatRp(config.rak_putih_modal)}) + Rak 3 Meter ${config.rak_3m_qty} ekor (maks ${formatRp(config.rak_3m_modal)}). Prioritaskan ikan sehat & cepat laku.`,
+          },
+          {
+            id: 'c3',
+            title: 'Hari 3–5: Foto/Video & Upload ke Virtual Rak',
+            desc: 'Masukkan ikan terbaik lewat Admin → Virtual Rak agar otomatis muncul di etalase utama & halaman /rak.',
+          },
+          {
+            id: 'c4',
+            title: `Minggu 1–4: Ritme Jualan Min. ${metrics.targets.bep.perWeek}–${metrics.targets.safe.perWeek} Ekor/Minggu`,
+            desc: 'Live lelang 2x seminggu (target 6–7 ekor/live) + 1 video pendek/hari di TikTok/Reels arahkan ke /rak.',
+          },
+          {
+            id: 'c5',
+            title: 'Aturan Waktu Kulak Ulang (Jangan Tunggu 0 Ekor!)',
+            desc: `Kulak ulang tiap 2 minggu saat 15–20 slot/rak kosong, HANYA memakai Pos Dana Kulak (${metrics.stockBenchmark.hppPercent}% omzet) — dilarang menyentuh pos cicilan!`,
+          },
+        ];
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '0.75rem', marginBottom: '0.85rem' }}>
-          <div style={{ padding: '0.85rem', borderRadius: '10px', background: 'var(--bg-light)', border: '1px solid var(--border-color)' }}>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Beban Wajib Baru / Bln</div>
-            <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ef4444', marginTop: '3px' }}>
-              {formatRp(loanSimResult.nextBebanWajib)}
-            </div>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-              Total cicilan: {formatRp(loanSimResult.nextCicilan)}/bln
-            </div>
-          </div>
-          <div style={{ padding: '0.85rem', borderRadius: '10px', background: 'var(--bg-light)', border: '1px solid var(--border-color)' }}>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>BEP Omzet Baru</div>
-            <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#f59e0b', marginTop: '3px' }}>
-              {formatRp(loanSimResult.nextBepMonthly)}
-            </div>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-              {formatRp(loanSimResult.nextBepWeekly)}/mgg (~{loanSimResult.nextBepFishWeekly} ekor/mgg)
-            </div>
-          </div>
-          <div style={{ padding: '0.85rem', borderRadius: '10px', background: 'var(--bg-light)', border: '1px solid var(--border-color)' }}>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Target Aman Baru (+Buffer)</div>
-            <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#38bdf8', marginTop: '3px' }}>
-              {formatRp(loanSimResult.nextSafeMonthly)}
-            </div>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-              {formatRp(loanSimResult.nextSafeWeekly)}/mgg (~{loanSimResult.nextSafeFishWeekly} ekor/mgg)
-            </div>
-          </div>
-          <div style={{ padding: '0.85rem', borderRadius: '10px', background: 'var(--bg-light)', border: '1px solid var(--border-color)' }}>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Total Bayar &amp; Bunga</div>
-            <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-dark)', marginTop: '3px' }}>
-              {formatRp(loanSimResult.totalPayback)}
-            </div>
-            <div style={{ fontSize: '0.72rem', color: '#ef4444' }}>
-              Bunga: {formatRp(loanSimResult.totalInterest)} ({loanSimResult.interestPct}%)
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: '0.75rem 0.95rem',
-            borderRadius: '10px',
-            fontSize: '0.8rem',
-            background:
-              loanSimResult.statusLevel === 'safe'
-                ? 'rgba(16,185,129,0.1)'
-                : loanSimResult.statusLevel === 'warn'
-                  ? 'rgba(245,158,11,0.12)'
-                  : 'rgba(239,68,68,0.12)',
-            border: `1px solid ${
-              loanSimResult.statusLevel === 'safe'
-                ? 'rgba(16,185,129,0.35)'
-                : loanSimResult.statusLevel === 'warn'
-                  ? 'rgba(245,158,11,0.4)'
-                  : 'rgba(239,68,68,0.4)'
-            }`,
-            color: 'var(--text-dark)',
-          }}
-        >
-          <strong>Evaluasi ({loanSimResult.bepShareOfCapacityPct}% dari potensi omzet non-kontes):</strong>{' '}
-          {loanSimResult.statusText} Jika 100% stok non-kontes terjual, sisa bersih ≈{' '}
-          <strong style={{ color: loanSimResult.surplusAtIdeal >= 0 ? '#10b981' : '#ef4444' }}>
-            {formatRp(loanSimResult.surplusAtIdeal)}/bln
-          </strong>
-          .
-        </div>
-
-        {/* Pembagian Dana Aman Otomatis + Checklist Eksekusi 30 Hari & Aturan Kulak */}
-        {(() => {
-          const rec = loanSimResult.received;
-          const modalKulak = Math.min(rec, metrics.stockBenchmark.totalModalNonKontes);
-          const danaDaruratCicilan = Math.min(Math.max(0, rec - modalKulak), loanSimResult.nextCicilan);
-          const kasOperasionalAwal = Math.max(0, rec - modalKulak - danaDaruratCicilan);
-
-          const checklistItems = [
-            {
-              id: 'c1',
-              title: `Hari 1: Kunci Dana Darurat Cicilan (${formatRp(danaDaruratCicilan)})`,
-              desc: 'Pisahkan langsung di rekening/amplop terpisah khusus jaga-jaga bulan sepi. Jangan dicampur kas harian.',
-            },
-            {
-              id: 'c2',
-              title: `Hari 1–3: Kulak Isi Penuh Rak Non-Kontes (${formatRp(modalKulak)})`,
-              desc: `Rak Putih ${config.rak_putih_qty} ekor (maks ${formatRp(config.rak_putih_modal)}) + Rak 3 Meter ${config.rak_3m_qty} ekor (maks ${formatRp(config.rak_3m_modal)}). Prioritaskan ikan sehat & cepat laku.`,
-            },
-            {
-              id: 'c3',
-              title: 'Hari 3–5: Foto/Video & Upload ke Virtual Rak',
-              desc: 'Masukkan ikan terbaik lewat Admin → Virtual Rak agar otomatis muncul di etalase utama & halaman /rak.',
-            },
-            {
-              id: 'c4',
-              title: `Minggu 1–4: Ritme Jualan Min. ${loanSimResult.nextBepFishWeekly}–${loanSimResult.nextSafeFishWeekly} Ekor/Minggu`,
-              desc: 'Live lelang 2x seminggu (target 6–7 ekor/live) + 1 video pendek/hari di TikTok/Reels arahkan ke /rak.',
-            },
-            {
-              id: 'c5',
-              title: 'Aturan Waktu Kulak Ulang (Jangan Tunggu 0 Ekor!)',
-              desc: `Kulak ulang tiap 2 minggu saat 15–20 slot/rak kosong, HANYA memakai Pos Dana Kulak (${metrics.stockBenchmark.hppPercent}% omzet) — dilarang menyentuh pos cicilan!`,
-            },
-          ];
-
-          return (
-            <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+        return (
+          <section className="form-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
               <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#D4AF37', marginBottom: '0.55rem' }}>
-                  <i className="fas fa-shield-alt" style={{ marginRight: '6px' }} />
-                  Panduan Pembagian Dana {formatRp(rec)} (Wajib Dipisah Sejak Hari ke-1)
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.65rem' }}>
-                  <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700 }}>1. Kulak Isi Penuh Rak</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(modalKulak)}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Rak Putih {config.rak_putih_qty} + Rak 3m {config.rak_3m_qty} ekor</div>
-                  </div>
-                  <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.35)' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 700 }}>2. Dana Darurat Cicilan 1 Bln</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(danaDaruratCicilan)}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Kunci terpisah untuk jaga-jaga bulan sepi</div>
-                  </div>
-                  <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.3)' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#38bdf8', fontWeight: 700 }}>3. Kas Operasional Awal</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(kasOperasionalAwal)}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Pakan, obat, ketapang &amp; plastik packing</div>
-                  </div>
-                </div>
+                <h3 className="panel-title" style={{ marginBottom: '3px', borderBottom: 'none', paddingBottom: 0 }}>
+                  <i className="fas fa-shield-alt" style={{ color: '#D4AF37' }} /> Panduan Pembagian Dana &amp; Checklist 30 Hari
+                </h3>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8' }}>
+                  Menggunakan cicilan aktif Anda saat ini (<strong>{formatRp(metrics.breakdown.activeCicilanMonthly)}/bln</strong>) — tidak dobel hitung.
+                </p>
               </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <span>Dana Cair:</span>
+                  <input
+                    className="form-control"
+                    type="number"
+                    min="0"
+                    value={guideFundAmount}
+                    onChange={(e) => setGuideFundAmount(e.target.value)}
+                    style={{ width: '130px', padding: '0.35rem 0.6rem', fontSize: '0.8rem' }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn-home"
+                  onClick={() => setSimOpen((v) => !v)}
+                >
+                  <i className="fas fa-calculator" /> {simOpen ? 'Tutup Simulasi Pinjaman Baru' : 'Simulasi Tambah Pinjaman Lain'}
+                </button>
+              </div>
+            </div>
 
-              <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '0.5rem' }}>
-                  <i className="fas fa-clipboard-check" style={{ marginRight: '6px', color: '#10b981' }} />
-                  Checklist Eksekusi 30 Hari &amp; Aturan Kulak (Klik untuk Centang)
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {checklistItems.map((item) => {
-                    const checked = !!execChecks[item.id];
-                    return (
-                      <label
-                        key={item.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: '10px',
-                          padding: '0.65rem 0.8rem',
-                          borderRadius: '9px',
-                          background: checked ? 'rgba(16,185,129,0.08)' : 'var(--bg-light)',
-                          border: `1px solid ${checked ? 'rgba(16,185,129,0.35)' : 'var(--border-color)'}`,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleExecCheck(item.id)}
-                          style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#10b981', flexShrink: 0 }}
-                        />
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: '0.8rem', fontWeight: 700, textDecoration: checked ? 'line-through' : 'none', opacity: checked ? 0.7 : 1 }}>
-                            {item.title}
-                          </div>
-                          <div style={{ fontSize: '0.73rem', color: '#94a3b8', marginTop: '2px', lineHeight: 1.45 }}>
-                            {item.desc}
-                          </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.65rem', marginBottom: '1rem' }}>
+              <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)' }}>
+                <div style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700 }}>1. Kulak Isi Penuh Rak</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(modalKulak)}</div>
+                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Rak Putih {config.rak_putih_qty} + Rak 3m {config.rak_3m_qty} ekor</div>
+              </div>
+              <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.35)' }}>
+                <div style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 700 }}>2. Dana Darurat Cicilan 1 Bln</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(danaDaruratCicilan)}</div>
+                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Kunci terpisah untuk jaga-jaga bulan sepi</div>
+              </div>
+              <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                <div style={{ fontSize: '0.72rem', color: '#38bdf8', fontWeight: 700 }}>3. Kas Operasional Awal</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(kasOperasionalAwal)}</div>
+                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Pakan, obat, ketapang &amp; plastik packing</div>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '0.5rem' }}>
+                <i className="fas fa-clipboard-check" style={{ marginRight: '6px', color: '#10b981' }} />
+                Checklist Eksekusi 30 Hari &amp; Aturan Kulak (Klik untuk Centang)
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {checklistItems.map((item) => {
+                  const checked = !!execChecks[item.id];
+                  return (
+                    <label
+                      key={item.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '10px',
+                        padding: '0.65rem 0.8rem',
+                        borderRadius: '9px',
+                        background: checked ? 'rgba(16,185,129,0.08)' : 'var(--bg-light)',
+                        border: `1px solid ${checked ? 'rgba(16,185,129,0.35)' : 'var(--border-color)'}`,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleExecCheck(item.id)}
+                        style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#10b981', flexShrink: 0 }}
+                      />
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 700, textDecoration: checked ? 'line-through' : 'none', opacity: checked ? 0.7 : 1 }}>
+                          {item.title}
                         </div>
-                      </label>
-                    );
-                  })}
-                </div>
+                        <div style={{ fontSize: '0.73rem', color: '#94a3b8', marginTop: '2px', lineHeight: 1.45 }}>
+                          {item.desc}
+                        </div>
+                      </div>
+                    </label>
+                  );
+                })}
               </div>
             </div>
-          );
-        })()}
-      </section>
+
+            {/* Simulasi Tambah Pinjaman Lain (Opsional — hanya muncul jika diklik) */}
+            {simOpen && (
+              <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px dashed var(--border-color)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.8rem' }}>
+                  <div>
+                    <strong style={{ fontSize: '0.88rem', color: '#f59e0b' }}>
+                      <i className="fas fa-calculator" style={{ marginRight: '6px' }} />
+                      Simulasi Tambah Pinjaman Baru (Di Luar Cicilan Aktif Sekarang)
+                    </strong>
+                    <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                      Masukkan nominal pinjaman tambahan jika suatu saat berencana meminjam lagi.
+                    </div>
+                  </div>
+                  {Number(loanSim.monthlyInstallment) > 0 && (
+                    <button
+                      type="button"
+                      className="btn-submit"
+                      style={{ width: 'auto', padding: '0.45rem 0.9rem', fontSize: '0.78rem', background: '#f59e0b', color: '#0f172a' }}
+                      onClick={() => {
+                        setEditingObl(null);
+                        setNewOblForm({
+                          name: 'Pinjaman Baru',
+                          total_amount: String(loanSimResult.totalPayback || ''),
+                          paid_amount: '0',
+                          monthly_installment: String(loanSimResult.monthly || ''),
+                          tenor_months: String(loanSimResult.tenor || 12),
+                          due_date: '',
+                          notes: `Dana diterima ${formatRp(loanSimResult.received)}, bunga/biaya ${formatRp(loanSimResult.totalInterest)}`,
+                          record_as_cash_in: true,
+                          tanggal: getTodayWib(),
+                          segmen: 'showroom',
+                        });
+                        setNewOblModal('CICILAN_UTANG');
+                      }}
+                    >
+                      <i className="fas fa-plus" /> Jadikan Cicilan Aktif
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '0.9rem' }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: '0.75rem' }}>Dana Diterima (Rp)</label>
+                    <input
+                      className="form-control"
+                      type="number"
+                      min="0"
+                      placeholder="Contoh: 1000000"
+                      value={loanSim.receivedAmount}
+                      onChange={(e) => setLoanSim({ ...loanSim, receivedAmount: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: '0.75rem' }}>Cicilan / Bulan (Rp)</label>
+                    <input
+                      className="form-control"
+                      type="number"
+                      min="0"
+                      placeholder="Contoh: 150000"
+                      value={loanSim.monthlyInstallment}
+                      onChange={(e) => setLoanSim({ ...loanSim, monthlyInstallment: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: '0.75rem' }}>Tenor (Bulan)</label>
+                    <input
+                      className="form-control"
+                      type="number"
+                      min="1"
+                      value={loanSim.tenorMonths}
+                      onChange={(e) => setLoanSim({ ...loanSim, tenorMonths: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                {Number(loanSim.monthlyInstallment) > 0 && (
+                  <>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '0.65rem', marginBottom: '0.75rem' }}>
+                      <div style={{ padding: '0.75rem', borderRadius: '9px', background: 'var(--bg-light)', border: '1px solid var(--border-color)' }}>
+                        <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Beban Wajib Jika Tambah</div>
+                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#ef4444' }}>{formatRp(loanSimResult.nextBebanWajib)}</div>
+                      </div>
+                      <div style={{ padding: '0.75rem', borderRadius: '9px', background: 'var(--bg-light)', border: '1px solid var(--border-color)' }}>
+                        <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>BEP Omzet Jika Tambah</div>
+                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#f59e0b' }}>{formatRp(loanSimResult.nextBepMonthly)}</div>
+                        <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{formatRp(loanSimResult.nextBepWeekly)}/mgg (~{loanSimResult.nextBepFishWeekly} ekor/mgg)</div>
+                      </div>
+                      <div style={{ padding: '0.75rem', borderRadius: '9px', background: 'var(--bg-light)', border: '1px solid var(--border-color)' }}>
+                        <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Total Bayar &amp; Bunga</div>
+                        <div style={{ fontSize: '1.05rem', fontWeight: 800 }}>{formatRp(loanSimResult.totalPayback)}</div>
+                        <div style={{ fontSize: '0.7rem', color: '#ef4444' }}>Bunga: {formatRp(loanSimResult.totalInterest)} ({loanSimResult.interestPct}%)</div>
+                      </div>
+                    </div>
+                    <div style={{ padding: '0.65rem 0.85rem', borderRadius: '9px', fontSize: '0.78rem', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.35)' }}>
+                      <strong>Evaluasi ({loanSimResult.bepShareOfCapacityPct}% kapasitas):</strong> {loanSimResult.statusText}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* ─── 5. MANAJEMEN CICILAN UTANG VS MODAL SENDIRI ──────────────────── */}
       <section className="form-panel">
