@@ -107,6 +107,23 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
     tenorMonths: '12',
   });
 
+  // Checklist eksekusi 30 hari (disimpan di localStorage agar tidak hilang saat refresh)
+  const [execChecks, setExecChecks] = useState({});
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('ck_finance_exec_checks_v1');
+      if (saved) setExecChecks(JSON.parse(saved));
+    } catch (_) {}
+  }, []);
+
+  const toggleExecCheck = (key) => {
+    setExecChecks((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try { localStorage.setItem('ck_finance_exec_checks_v1', JSON.stringify(next)); } catch (_) {}
+      return next;
+    });
+  };
+
   const loadPlanning = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -778,6 +795,112 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
           </strong>
           .
         </div>
+
+        {/* Pembagian Dana Aman Otomatis + Checklist Eksekusi 30 Hari & Aturan Kulak */}
+        {(() => {
+          const rec = loanSimResult.received;
+          const modalKulak = Math.min(rec, metrics.stockBenchmark.totalModalNonKontes);
+          const danaDaruratCicilan = Math.min(Math.max(0, rec - modalKulak), loanSimResult.nextCicilan);
+          const kasOperasionalAwal = Math.max(0, rec - modalKulak - danaDaruratCicilan);
+
+          const checklistItems = [
+            {
+              id: 'c1',
+              title: `Hari 1: Kunci Dana Darurat Cicilan (${formatRp(danaDaruratCicilan)})`,
+              desc: 'Pisahkan langsung di rekening/amplop terpisah khusus jaga-jaga bulan sepi. Jangan dicampur kas harian.',
+            },
+            {
+              id: 'c2',
+              title: `Hari 1–3: Kulak Isi Penuh Rak Non-Kontes (${formatRp(modalKulak)})`,
+              desc: `Rak Putih ${config.rak_putih_qty} ekor (maks ${formatRp(config.rak_putih_modal)}) + Rak 3 Meter ${config.rak_3m_qty} ekor (maks ${formatRp(config.rak_3m_modal)}). Prioritaskan ikan sehat & cepat laku.`,
+            },
+            {
+              id: 'c3',
+              title: 'Hari 3–5: Foto/Video & Upload ke Virtual Rak',
+              desc: 'Masukkan ikan terbaik lewat Admin → Virtual Rak agar otomatis muncul di etalase utama & halaman /rak.',
+            },
+            {
+              id: 'c4',
+              title: `Minggu 1–4: Ritme Jualan Min. ${loanSimResult.nextBepFishWeekly}–${loanSimResult.nextSafeFishWeekly} Ekor/Minggu`,
+              desc: 'Live lelang 2x seminggu (target 6–7 ekor/live) + 1 video pendek/hari di TikTok/Reels arahkan ke /rak.',
+            },
+            {
+              id: 'c5',
+              title: 'Aturan Waktu Kulak Ulang (Jangan Tunggu 0 Ekor!)',
+              desc: `Kulak ulang tiap 2 minggu saat 15–20 slot/rak kosong, HANYA memakai Pos Dana Kulak (${metrics.stockBenchmark.hppPercent}% omzet) — dilarang menyentuh pos cicilan!`,
+            },
+          ];
+
+          return (
+            <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+              <div>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#D4AF37', marginBottom: '0.55rem' }}>
+                  <i className="fas fa-shield-alt" style={{ marginRight: '6px' }} />
+                  Panduan Pembagian Dana {formatRp(rec)} (Wajib Dipisah Sejak Hari ke-1)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.65rem' }}>
+                  <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)' }}>
+                    <div style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700 }}>1. Kulak Isi Penuh Rak</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(modalKulak)}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Rak Putih {config.rak_putih_qty} + Rak 3m {config.rak_3m_qty} ekor</div>
+                  </div>
+                  <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.35)' }}>
+                    <div style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 700 }}>2. Dana Darurat Cicilan 1 Bln</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(danaDaruratCicilan)}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Kunci terpisah untuk jaga-jaga bulan sepi</div>
+                  </div>
+                  <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                    <div style={{ fontSize: '0.72rem', color: '#38bdf8', fontWeight: 700 }}>3. Kas Operasional Awal</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, margin: '2px 0' }}>{formatRp(kasOperasionalAwal)}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Pakan, obat, ketapang &amp; plastik packing</div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '0.5rem' }}>
+                  <i className="fas fa-clipboard-check" style={{ marginRight: '6px', color: '#10b981' }} />
+                  Checklist Eksekusi 30 Hari &amp; Aturan Kulak (Klik untuk Centang)
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {checklistItems.map((item) => {
+                    const checked = !!execChecks[item.id];
+                    return (
+                      <label
+                        key={item.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '10px',
+                          padding: '0.65rem 0.8rem',
+                          borderRadius: '9px',
+                          background: checked ? 'rgba(16,185,129,0.08)' : 'var(--bg-light)',
+                          border: `1px solid ${checked ? 'rgba(16,185,129,0.35)' : 'var(--border-color)'}`,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleExecCheck(item.id)}
+                          style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#10b981', flexShrink: 0 }}
+                        />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: '0.8rem', fontWeight: 700, textDecoration: checked ? 'line-through' : 'none', opacity: checked ? 0.7 : 1 }}>
+                            {item.title}
+                          </div>
+                          <div style={{ fontSize: '0.73rem', color: '#94a3b8', marginTop: '2px', lineHeight: 1.45 }}>
+                            {item.desc}
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* ─── 5. MANAJEMEN CICILAN UTANG VS MODAL SENDIRI ──────────────────── */}
