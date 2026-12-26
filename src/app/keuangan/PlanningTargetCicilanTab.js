@@ -647,11 +647,49 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
               <div style={{ fontSize: '1.2rem', fontWeight: 800, color: j.color, marginTop: '2px' }}>
                 {formatRp(j.amount)}
               </div>
-              <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
-                Target pos/bln: {formatRp(j.monthlyTarget)}
+              <div style={{ marginTop: '4px', paddingTop: '5px', borderTop: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.71rem', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                {j.key === 'kulak' ? (
+                  <>
+                    <span>Wajib/mgg (BEP–Full): <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepWeeklyTarget)} – {formatRp(j.weeklyTarget)}</strong></span>
+                    <span>Total/bln (BEP–Full): <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepMonthlyTarget)} – {formatRp(j.monthlyTarget)}</strong></span>
+                  </>
+                ) : (
+                  <>
+                    <span>Target/minggu: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.weeklyTarget)}</strong></span>
+                    <span>Total/bulan: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.monthlyTarget)}</strong></span>
+                  </>
+                )}
               </div>
             </div>
           ))}
+        </div>
+
+        <div
+          style={{
+            marginTop: '0.85rem',
+            padding: '0.75rem 0.95rem',
+            borderRadius: '10px',
+            background: 'var(--bg-light)',
+            border: '1px solid var(--border-color)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            gap: '0.6rem 1.2rem',
+            fontSize: '0.78rem',
+          }}
+        >
+          <span>
+            <strong>Total 5 Toples Wajib:</strong>{' '}
+            <strong style={{ color: '#ef4444' }}>{formatRp(dailyJarSplit.totalWajibWeekly)} / minggu</strong>
+            {' · '}
+            <strong style={{ color: '#ef4444' }}>{formatRp(dailyJarSplit.totalWajibMonthly)} / bulan</strong>
+          </span>
+          <span>
+            <strong>Total Semua Toples (BEP):</strong>{' '}
+            <strong style={{ color: '#f59e0b' }}>{formatRp(metrics.targets.bep.weekly)} / minggu</strong>
+            {' · '}
+            <strong style={{ color: '#f59e0b' }}>{formatRp(metrics.targets.bep.monthly)} / bulan</strong>
+          </span>
         </div>
 
         <div style={{ marginTop: '0.85rem', padding: '0.7rem 0.9rem', borderRadius: '9px', background: monthly.bebanWajibPct >= 100 ? 'rgba(16,185,129,0.12)' : 'rgba(212,175,55,0.08)', border: `1px solid ${monthly.bebanWajibPct >= 100 ? 'rgba(16,185,129,0.35)' : 'rgba(212,175,55,0.3)'}`, fontSize: '0.78rem', color: 'var(--text-dark)' }}>

@@ -511,6 +511,11 @@ export function computeDailyJarSplit(rawIncome, metrics) {
     },
   ].filter((j) => j.monthlyTarget > 0);
 
+  const weeks = metrics?.config?.weeks_per_month || 4;
+  const bepMonthly = metrics?.targets?.bep?.monthly || 0;
+  const kulakBepMonthly = Math.round(bepMonthly * hppRatio);
+  const kulakBepWeekly = Math.round(kulakBepMonthly / weeks);
+
   let allocatedObl = 0;
   const obligationJars = rawJars.map((j, idx) => {
     const share = j.monthlyTarget / totalWajib;
@@ -521,18 +526,23 @@ export function computeDailyJarSplit(rawIncome, metrics) {
     allocatedObl += amt;
     return {
       ...j,
+      weeklyTarget: Math.round(j.monthlyTarget / weeks),
       amount: amt,
       pctOfIncome: income > 0 ? Number(((amt / income) * 100).toFixed(1)) : 0,
     };
   });
 
+  const kulakFullMonthly = Number(metrics?.stockBenchmark?.totalModalNonKontes || 947000);
   const jars = [
     {
       key: 'kulak',
       name: 'Toples Kulak Restock Ikan',
       icon: 'fa-fish',
       color: '#D4AF37',
-      monthlyTarget: Number(metrics?.stockBenchmark?.totalModalNonKontes || 947000),
+      monthlyTarget: kulakFullMonthly,
+      weeklyTarget: Math.round(kulakFullMonthly / weeks),
+      bepMonthlyTarget: kulakBepMonthly,
+      bepWeeklyTarget: kulakBepWeekly,
       amount: kulakAmount,
       pctOfIncome: income > 0 ? Number(((kulakAmount / income) * 100).toFixed(1)) : Number((hppRatio * 100).toFixed(1)),
     },
@@ -543,6 +553,12 @@ export function computeDailyJarSplit(rawIncome, metrics) {
     income,
     kulakAmount,
     netForObligations,
+    totalWajibMonthly: Number(bd.totalBebanWajib || 0),
+    totalWajibWeekly: Math.round(Number(bd.totalBebanWajib || 0) / weeks),
+    kulakBepMonthly,
+    kulakBepWeekly,
+    kulakFullMonthly,
+    kulakFullWeekly: Math.round(kulakFullMonthly / weeks),
     jars,
   };
 }
