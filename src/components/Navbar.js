@@ -137,6 +137,9 @@ const Navbar = () => {
                     <Link href="/keuangan" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
                       <i className="fas fa-wallet" /> Menu Keuangan
                     </Link>
+                    <Link href="/jadwal" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
+                      <i className="fas fa-calendar-check" /> Jadwal &amp; Ceklis
+                    </Link>
                     <Link href="/admin" className="ed-dropdown-item" onClick={() => setMenuOpen(false)}>
                       <i className="fas fa-user-shield" /> Admin Panel
                     </Link>

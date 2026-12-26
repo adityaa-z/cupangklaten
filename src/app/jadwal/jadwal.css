@@ -1,0 +1,232 @@
+.jd-page {
+  min-height: 100vh;
+  background: var(--ed-bg, #0a0a0c);
+  color: var(--ed-ink, #f4f4f5);
+  display: flex;
+  flex-direction: column;
+}
+
+.jd-main {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  flex: 1;
+}
+
+.jd-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.jd-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  margin-bottom: 5px;
+}
+
+.jd-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.jd-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ed-ink-muted, #a1a1aa);
+}
+
+.jd-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.jd-stat-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--ed-surface, #131317);
+  border: 1px solid var(--ed-rule, rgba(255, 255, 255, 0.1));
+}
+
+.jd-stat-label {
+  font-size: 11px;
+  font-family: var(--font-mono), monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ed-ink-muted, #a1a1aa);
+}
+
+.jd-stat-val {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin: 4px 0 2px;
+  font-family: var(--font-mono), monospace;
+}
+
+.jd-stat-sub {
+  font-size: 11.5px;
+  color: var(--ed-ink-muted, #a1a1aa);
+}
+
+.jd-panel {
+  background: var(--ed-surface, #131317);
+  border: 1px solid var(--ed-rule, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+/* 30/31 Day Calendar Grid */
+.jd-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.jd-cal-weekday {
+  text-align: center;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ed-ink-muted, #a1a1aa);
+  padding-bottom: 4px;
+  text-transform: uppercase;
+}
+
+.jd-day-btn {
+  position: relative;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--ed-rule, rgba(255, 255, 255, 0.1));
+  background: var(--ed-bg-elevated, #19191f);
+  color: var(--ed-ink, #f4f4f5);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 68px;
+  transition: all 0.2s ease;
+}
+
+.jd-day-btn:hover {
+  border-color: rgba(251, 191, 36, 0.55);
+  transform: translateY(-1px);
+}
+
+.jd-day-btn.selected {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.22);
+}
+
+.jd-day-btn.today {
+  border-color: #38bdf8;
+}
+
+.jd-day-btn.done-all {
+  background: rgba(16, 185, 129, 0.13);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.jd-day-num {
+  font-family: var(--font-mono), monospace;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.jd-day-ratio {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  color: var(--ed-ink-muted, #a1a1aa);
+}
+
+.jd-day-dots {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.jd-day-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+/* Task Checklist Row */
+.jd-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.jd-task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: var(--ed-bg-elevated, #19191f);
+  border: 1px solid var(--ed-rule, rgba(255, 255, 255, 0.1));
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.jd-task-item.done {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.jd-task-time {
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(251, 191, 36, 0.14);
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.jd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono), monospace;
+}
+
+@media (max-width: 640px) {
+  .jd-cal-grid {
+    gap: 4px;
+  }
+  .jd-day-btn {
+    min-height: 54px;
+    padding: 5px 2px;
+  }
+  .jd-day-num {
+    font-size: 12px;
+  }
+  .jd-day-ratio {
+    font-size: 9px;
+  }
+}

@@ -278,7 +278,10 @@ export default function KeuanganPage() {
                                 <p className="finance-subtitle">Sistem Terintegrasi Cupang Klaten</p>
                             </div>
                         </div>
-                        <div className="finance-header-actions">
+                        <div className="finance-header-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <Link href="/jadwal" className="btn-home">
+                                <i className="fas fa-calendar-check"></i> Jadwal Bulanan
+                            </Link>
                             <Link href="/admin" className="btn-home">
                                 <i className="fas fa-arrow-left"></i> Dashboard Admin
                             </Link>
