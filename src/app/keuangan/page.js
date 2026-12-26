@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
+import PlanningTargetCicilanTab from './PlanningTargetCicilanTab';
+import { EXPENSE_CATEGORIES } from '@/lib/financePlanningCalc';
 import './keuangan.css';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +32,7 @@ const getDaysAgo = (days) => {
     return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 };
 
-const emptyFormPengeluaran = () => ({ tanggal: getToday(), pengeluaran: '', harga: '', keterangan: '' });
+const emptyFormPengeluaran = () => ({ tanggal: getToday(), kategori: 'Kulak Ikan', pengeluaran: '', harga: '', keterangan: '' });
 const emptyFormPemasukan = () => ({ tanggal: getToday(), keterangan: '', pendapatan_kotor: '' });
 const emptyFormStok = () => ({ tanggal: getToday(), jenis_ikan: '', jumlah: '', harga_satuan: '', omah: '', online: '', ekspor: '', keterangan: '' });
 
@@ -224,8 +226,9 @@ export default function KeuanganPage() {
     const segmenConfig = {
         showroom: { label: 'Showroom', icon: 'fa-store', color: '#10b981', colorBg: 'rgba(16,185,129,0.1)', colorBorder: 'rgba(16,185,129,0.3)' },
         grosir:   { label: 'Grosir',   icon: 'fa-truck', color: '#f59e0b', colorBg: 'rgba(245,158,11,0.1)', colorBorder: 'rgba(245,158,11,0.3)' },
+        planning: { label: 'Perencanaan, Target & Cicilan', icon: 'fa-bullseye', color: '#D4AF37', colorBg: 'rgba(212,175,55,0.12)', colorBorder: 'rgba(212,175,55,0.4)' },
     };
-    const seg = segmenConfig[activeSegmen];
+    const seg = segmenConfig[activeSegmen] || segmenConfig.showroom;
 
     if (authStatus === 'loading' || loading) {
         return (
@@ -298,14 +301,23 @@ export default function KeuanganPage() {
                             >
                                 <i className={`fas ${cfg.icon}`}></i>
                                 <span>{cfg.label}</span>
-                                <span className="segmen-tab-badge" style={activeSegmen === key ? { background: cfg.color } : {}}>
-                                    {(activeSegmen === key ? activeData : (key === 'showroom' ? dataShowroom : dataGrosir)).keuangan.length +
-                                     (activeSegmen === key ? activeData : (key === 'showroom' ? dataShowroom : dataGrosir)).stok.length} data
-                                </span>
+                                {key !== 'planning' && (
+                                    <span className="segmen-tab-badge" style={activeSegmen === key ? { background: cfg.color } : {}}>
+                                        {(key === 'showroom' ? dataShowroom : dataGrosir).keuangan.length +
+                                         (key === 'showroom' ? dataShowroom : dataGrosir).stok.length} data
+                                    </span>
+                                )}
                             </button>
                         ))}
                     </div>
 
+                    {activeSegmen === 'planning' ? (
+                        <PlanningTargetCicilanTab
+                            onFinanceMutated={fetchAllData}
+                            onToast={showToast}
+                        />
+                    ) : (
+                    <>
                     {/* Segmen Indicator */}
                     <div className="segmen-indicator" style={{ borderColor: seg.color, background: seg.colorBg }}>
                         <i className={`fas ${seg.icon}`} style={{ color: seg.color }}></i>
@@ -472,6 +484,14 @@ export default function KeuanganPage() {
                                         <input className="form-control" type="date" max={getToday()} value={form.tanggal} onChange={e => setForm('pengeluaran', p => ({ ...p, tanggal: e.target.value }))} />
                                     </div>
                                     <div className="form-group" style={{ marginBottom: 0 }}>
+                                        <label>Kategori Pengeluaran</label>
+                                        <select className="form-control" value={form.kategori || 'Kulak Ikan'} onChange={e => setForm('pengeluaran', p => ({ ...p, kategori: e.target.value }))}>
+                                            {EXPENSE_CATEGORIES.map((cat) => (
+                                                <option key={cat} value={cat}>{cat}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="form-group" style={{ marginBottom: 0 }}>
                                         <label>Nama Pengeluaran *</label>
                                         <input className="form-control" type="text" placeholder="Contoh: Beli Pakan, Akuarium..." value={form.pengeluaran} onChange={e => setForm('pengeluaran', p => ({ ...p, pengeluaran: e.target.value }))} />
                                     </div>
@@ -611,6 +631,11 @@ export default function KeuanganPage() {
                                                         <EditableCell row={row} table="keuangan" field={row.pengeluaran ? 'pengeluaran' : 'keterangan'} val={row.pengeluaran || row.keterangan}>
                                                             <div>
                                                                 <strong>{row.pengeluaran || row.keterangan || '-'}</strong>
+                                                                {row.kategori && (
+                                                                    <span style={{ marginLeft: '6px', fontSize: '0.68rem', padding: '2px 6px', borderRadius: '999px', background: 'rgba(212,175,55,0.14)', color: '#D4AF37', fontWeight: 700 }}>
+                                                                        {row.kategori}
+                                                                    </span>
+                                                                )}
                                                                 {row.keterangan && row.pengeluaran && <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{row.keterangan}</div>}
                                                             </div>
                                                         </EditableCell>
@@ -758,6 +783,8 @@ export default function KeuanganPage() {
                             </table>
                         </div>
                     </div>
+                    </>
+                    )}
 
                 </div>
             </div>

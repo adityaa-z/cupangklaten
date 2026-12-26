@@ -1,0 +1,385 @@
+export const EXPENSE_CATEGORIES = [
+  'Kulak Ikan',
+  'Tenaga Kerja',
+  'Pakan',
+  'Plastik/Perlengkapan',
+  'Bayar Cicilan',
+  'Web/Infra',
+];
+
+export const DEFAULT_FINANCE_CONFIG = {
+  weeks_per_month: 4,
+  water_electric_monthly: 0,
+  web_vps_monthly: 80000,
+  pakan_weekly: 20000,
+  tenaga_weekly: 50000,
+  cadangan_tenaga_4bln_target: 100000, // 2 orang, 100.000 per 4 bulan = 25.000/bulan
+  plastik_perlengkapan_monthly: 50000,
+  target_aman_monthly: 1800000,
+  rak_putih_qty: 39,
+  rak_putih_modal: 247000,
+  rak_3m_qty: 40,
+  rak_3m_modal: 700000,
+  potensi_omzet_non_kontes: 3280000,
+};
+
+export function formatRp(n) {
+  const num = Math.round(Number(n) || 0);
+  const sign = num < 0 ? '-' : '';
+  return `${sign}Rp ${Math.abs(num).toLocaleString('id-ID')}`;
+}
+
+export function normalizeConfig(raw = {}) {
+  const num = (v, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  return {
+    weeks_per_month: Math.max(1, Math.round(num(raw.weeks_per_month, DEFAULT_FINANCE_CONFIG.weeks_per_month))),
+    water_electric_monthly: num(raw.water_electric_monthly, DEFAULT_FINANCE_CONFIG.water_electric_monthly),
+    web_vps_monthly: num(raw.web_vps_monthly, DEFAULT_FINANCE_CONFIG.web_vps_monthly),
+    pakan_weekly: num(raw.pakan_weekly, DEFAULT_FINANCE_CONFIG.pakan_weekly),
+    tenaga_weekly: num(raw.tenaga_weekly, DEFAULT_FINANCE_CONFIG.tenaga_weekly),
+    cadangan_tenaga_4bln_target: num(raw.cadangan_tenaga_4bln_target, DEFAULT_FINANCE_CONFIG.cadangan_tenaga_4bln_target),
+    plastik_perlengkapan_monthly: num(raw.plastik_perlengkapan_monthly, DEFAULT_FINANCE_CONFIG.plastik_perlengkapan_monthly),
+    target_aman_monthly: num(raw.target_aman_monthly, DEFAULT_FINANCE_CONFIG.target_aman_monthly),
+    rak_putih_qty: Math.max(0, Math.round(num(raw.rak_putih_qty, DEFAULT_FINANCE_CONFIG.rak_putih_qty))),
+    rak_putih_modal: num(raw.rak_putih_modal, DEFAULT_FINANCE_CONFIG.rak_putih_modal),
+    rak_3m_qty: Math.max(0, Math.round(num(raw.rak_3m_qty, DEFAULT_FINANCE_CONFIG.rak_3m_qty))),
+    rak_3m_modal: num(raw.rak_3m_modal, DEFAULT_FINANCE_CONFIG.rak_3m_modal),
+    potensi_omzet_non_kontes: Math.max(1, num(raw.potensi_omzet_non_kontes, DEFAULT_FINANCE_CONFIG.potensi_omzet_non_kontes)),
+  };
+}
+
+/**
+ * Hitung seluruh metrik beban wajib, rasio HPP, BEP, target aman, target ideal, dan konversi ekor.
+ * Hanya kewajiban bertipe CICILAN_UTANG dengan status ACTIVE yang masuk ke beban wajib & BEP.
+ * MODAL_SENDIRI tidak pernah menambah beban wajib atau BEP.
+ */
+export function computePlanningMetrics(rawConfig, obligations = []) {
+  const cfg = normalizeConfig(rawConfig);
+  const weeks = cfg.weeks_per_month;
+
+  const activeDebts = (obligations || []).filter(
+    (o) => o.type === 'CICILAN_UTANG' && o.status === 'ACTIVE'
+  );
+  const ownModals = (obligations || []).filter((o) => o.type === 'MODAL_SENDIRI');
+
+  const activeCicilanMonthly = activeDebts.reduce(
+    (sum, o) => sum + Math.max(0, Number(o.monthly_installment || 0)),
+    0
+  );
+  const totalDebtPrincipal = (obligations || [])
+    .filter((o) => o.type === 'CICILAN_UTANG')
+    .reduce((sum, o) => sum + Math.max(0, Number(o.total_amount || 0)), 0);
+  const totalDebtPaid = (obligations || [])
+    .filter((o) => o.type === 'CICILAN_UTANG')
+    .reduce((sum, o) => sum + Math.max(0, Number(o.paid_amount || 0)), 0);
+  const totalDebtRemaining = Math.max(0, totalDebtPrincipal - totalDebtPaid);
+
+  const totalOwnCapital = ownModals.reduce(
+    (sum, o) => sum + Math.max(0, Number(o.total_amount || 0)),
+    0
+  );
+
+  const pakanMonthly = cfg.pakan_weekly * weeks;
+  const tenagaMonthly = cfg.tenaga_weekly * weeks;
+  const cadanganTenagaMonthly = Math.round(cfg.cadangan_tenaga_4bln_target / 4);
+
+  const totalBebanWajib =
+    activeCicilanMonthly +
+    cfg.web_vps_monthly +
+    pakanMonthly +
+    tenagaMonthly +
+    cadanganTenagaMonthly +
+    cfg.plastik_perlengkapan_monthly +
+    cfg.water_electric_monthly;
+
+  // Acuan stok non-kontes (Rak Putih + Rak 3 Meter)
+  const totalStokNonKontes = cfg.rak_putih_qty + cfg.rak_3m_qty;
+  const totalModalNonKontes = cfg.rak_putih_modal + cfg.rak_3m_modal;
+  const potensiOmzet = cfg.potensi_omzet_non_kontes;
+
+  const rawHppRatio = potensiOmzet > 0 ? totalModalNonKontes / potensiOmzet : 0.289;
+  const hppRatio = Math.min(0.95, Math.max(0, rawHppRatio)); // guard division by zero
+  const grossMarginRatio = 1 - hppRatio;
+  const avgPricePerFish = totalStokNonKontes > 0 ? potensiOmzet / totalStokNonKontes : 41519;
+
+  // Rumus BEP: beban wajib / (1 - rasio HPP)
+  const bepMonthly = grossMarginRatio > 0 ? Math.round(totalBebanWajib / grossMarginRatio) : 0;
+  const bepWeekly = Math.round(bepMonthly / weeks);
+
+  const safeMonthly = Math.round(cfg.target_aman_monthly);
+  const safeWeekly = Math.round(safeMonthly / weeks);
+
+  const idealMonthly = Math.round(potensiOmzet);
+  const idealWeekly = Math.round(idealMonthly / weeks);
+
+  const toFishTarget = (weeklyOmzet) => {
+    const perWeek = avgPricePerFish > 0 ? Math.ceil(weeklyOmzet / avgPricePerFish) : 0;
+    const perDay = Number((perWeek / 7).toFixed(1));
+    return { perWeek, perDay };
+  };
+
+  return {
+    config: cfg,
+    breakdown: {
+      activeCicilanMonthly,
+      webVpsMonthly: cfg.web_vps_monthly,
+      pakanMonthly,
+      tenagaMonthly,
+      cadanganTenagaMonthly,
+      plastikMonthly: cfg.plastik_perlengkapan_monthly,
+      waterElectricMonthly: cfg.water_electric_monthly,
+      totalBebanWajib,
+    },
+    stockBenchmark: {
+      totalStokNonKontes,
+      totalModalNonKontes,
+      potensiOmzet,
+      hppRatio,
+      hppPercent: Number((hppRatio * 100).toFixed(1)),
+      avgPricePerFish: Math.round(avgPricePerFish),
+    },
+    targets: {
+      bep: {
+        monthly: bepMonthly,
+        weekly: bepWeekly,
+        ...toFishTarget(bepWeekly),
+      },
+      safe: {
+        monthly: safeMonthly,
+        weekly: safeWeekly,
+        ...toFishTarget(safeWeekly),
+      },
+      ideal: {
+        monthly: idealMonthly,
+        weekly: idealWeekly,
+        ...toFishTarget(idealWeekly),
+      },
+    },
+    debtSummary: {
+      activeCount: activeDebts.length,
+      totalDebtPrincipal,
+      totalDebtPaid,
+      totalDebtRemaining,
+      paidPercent:
+        totalDebtPrincipal > 0
+          ? Math.min(100, Math.round((totalDebtPaid / totalDebtPrincipal) * 100))
+          : 100,
+    },
+    ownCapitalSummary: {
+      count: ownModals.length,
+      totalOwnCapital,
+    },
+  };
+}
+
+/**
+ * Simulasi dampak Top-up / Tambah Pokok pada kewajiban CICILAN_UTANG terhadap beban wajib & BEP.
+ */
+export function simulateTopupImpact({
+  obligation,
+  addedAmount,
+  tenorMonths,
+  manualMonthlyInstallment,
+  currentMetrics,
+}) {
+  const add = Math.max(0, Number(addedAmount) || 0);
+  const currentMonthly = Math.max(0, Number(obligation?.monthly_installment || 0));
+  const currentTotal = Math.max(0, Number(obligation?.total_amount || 0));
+  const tenor = Math.max(0, parseInt(tenorMonths, 10) || 0);
+
+  let nextMonthly = currentMonthly;
+  if (manualMonthlyInstallment !== '' && manualMonthlyInstallment !== null && manualMonthlyInstallment !== undefined) {
+    const manual = Number(manualMonthlyInstallment);
+    if (Number.isFinite(manual) && manual >= 0) {
+      nextMonthly = Math.round(manual);
+    }
+  } else if (tenor > 0 && add > 0) {
+    nextMonthly = currentMonthly + Math.round(add / tenor);
+  }
+
+  const deltaMonthly = nextMonthly - currentMonthly;
+  const nextTotalAmount = currentTotal + add;
+  const nextBebanWajib = Math.max(0, (currentMetrics?.breakdown?.totalBebanWajib || 0) + deltaMonthly);
+  const hppRatio = currentMetrics?.stockBenchmark?.hppRatio ?? 0.289;
+  const weeks = currentMetrics?.config?.weeks_per_month || 4;
+  const nextBepMonthly = 1 - hppRatio > 0 ? Math.round(nextBebanWajib / (1 - hppRatio)) : 0;
+  const nextBepWeekly = Math.round(nextBepMonthly / weeks);
+
+  return {
+    nextTotalAmount,
+    prevMonthly: currentMonthly,
+    nextMonthly,
+    deltaMonthly,
+    nextBebanWajib,
+    nextBepMonthly,
+    nextBepWeekly,
+  };
+}
+
+function classifyExpenseCategory(row) {
+  const explicit = String(row.kategori || '').trim();
+  if (explicit) return explicit;
+  const text = `${row.pengeluaran || ''} ${row.keterangan || ''}`.toLowerCase();
+  if (/cicil|spinjam|angsur|utang|hutang/.test(text)) return 'Bayar Cicilan';
+  if (/kulak|restock|beli ikan|borong/.test(text)) return 'Kulak Ikan';
+  if (/tenaga|gaji|upah|karyawan|bongkar|kuras/.test(text)) return 'Tenaga Kerja';
+  if (/pakan|pelet|cacing|kutir|jentik|artemia|dm/.test(text)) return 'Pakan';
+  if (/plastik|packing|lakban|kardus|styrofoam|soliter|oksigen|perlengkapan/.test(text)) return 'Plastik/Perlengkapan';
+  if (/vps|domain|hosting|web|server|wifi|internet/.test(text)) return 'Web/Infra';
+  return 'Lainnya';
+}
+
+function toWibDateStr(rawTanggal) {
+  try {
+    return new Date(rawTanggal).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  } catch {
+    return '';
+  }
+}
+
+function isCapitalInjectionRow(row) {
+  const text = `${row.keterangan || ''} ${row.kategori || ''}`.toLowerCase();
+  return text.includes('[modal_masuk]') || text.includes('[topup_modal]');
+}
+
+/**
+ * Hitung panel Tutup Kas Mingguan berdasarkan rentang tanggal [startDate, endDate] (YYYY-MM-DD).
+ */
+export function computeWeeklyClosing(keuanganRows = [], startDate, endDate, metrics) {
+  const rows = (keuanganRows || []).filter((r) => {
+    const d = toWibDateStr(r.tanggal);
+    if (!d) return false;
+    if (startDate && d < startDate) return false;
+    if (endDate && d > endDate) return false;
+    return true;
+  });
+
+  let omzet = 0;
+  let totalExpense = 0;
+  let pakanSpent = 0;
+  let tenagaSpent = 0;
+  let kulakSpent = 0;
+  let cicilanSpent = 0;
+  let otherExpense = 0;
+
+  for (const r of rows) {
+    const income = Number(r.pendapatan_kotor || 0);
+    const expense = Number(r.harga || 0);
+    if (income > 0 && !isCapitalInjectionRow(r)) {
+      omzet += income;
+    }
+    if (expense > 0) {
+      totalExpense += expense;
+      const cat = classifyExpenseCategory(r);
+      if (cat === 'Pakan') pakanSpent += expense;
+      else if (cat === 'Tenaga Kerja') tenagaSpent += expense;
+      else if (cat === 'Kulak Ikan') kulakSpent += expense;
+      else if (cat === 'Bayar Cicilan') cicilanSpent += expense;
+      else otherExpense += expense;
+    }
+  }
+
+  const hppRatio = metrics?.stockBenchmark?.hppRatio ?? 0.289;
+  const avgPrice = metrics?.stockBenchmark?.avgPricePerFish || 41519;
+  const cfg = metrics?.config || DEFAULT_FINANCE_CONFIG;
+
+  const estFishSold = avgPrice > 0 ? Math.round(omzet / avgPrice) : 0;
+  const alokasiKulak = Math.round(omzet * hppRatio);
+  const pakanRef = pakanSpent > 0 ? pakanSpent : cfg.pakan_weekly;
+  const tenagaRef = tenagaSpent > 0 ? tenagaSpent : cfg.tenaga_weekly;
+  const setoranTabunganWajib = omzet - pakanRef - tenagaRef - alokasiKulak;
+  const targetWeeklyBep = metrics?.targets?.bep?.weekly || 0;
+  const targetWeeklySafe = metrics?.targets?.safe?.weekly || 0;
+
+  return {
+    rowCount: rows.length,
+    omzet,
+    estFishSold,
+    totalExpense,
+    pakanSpent,
+    tenagaSpent,
+    kulakSpent,
+    cicilanSpent,
+    otherExpense,
+    pakanBudget: cfg.pakan_weekly,
+    tenagaBudget: cfg.tenaga_weekly,
+    alokasiKulak,
+    setoranTabunganWajib,
+    bepProgressPct: targetWeeklyBep > 0 ? Math.min(100, Math.round((omzet / targetWeeklyBep) * 100)) : 0,
+    safeProgressPct: targetWeeklySafe > 0 ? Math.min(100, Math.round((omzet / targetWeeklySafe) * 100)) : 0,
+  };
+}
+
+/**
+ * Hitung panel Rekap Bulanan untuk bulan YYYY-MM tertentu.
+ */
+export function computeMonthlyRecap(keuanganRows = [], monthPrefix, metrics) {
+  const rows = (keuanganRows || []).filter((r) => {
+    const d = toWibDateStr(r.tanggal);
+    return monthPrefix ? d.startsWith(monthPrefix) : true;
+  });
+
+  let omzet = 0;
+  let modalMasuk = 0;
+  let totalExpense = 0;
+  const byCategory = {};
+  for (const c of EXPENSE_CATEGORIES) byCategory[c] = 0;
+  byCategory.Lainnya = 0;
+
+  for (const r of rows) {
+    const income = Number(r.pendapatan_kotor || 0);
+    const expense = Number(r.harga || 0);
+    if (income > 0) {
+      if (isCapitalInjectionRow(r)) modalMasuk += income;
+      else omzet += income;
+    }
+    if (expense > 0) {
+      totalExpense += expense;
+      const cat = classifyExpenseCategory(r);
+      byCategory[cat] = (byCategory[cat] || 0) + expense;
+    }
+  }
+
+  const hppRatio = metrics?.stockBenchmark?.hppRatio ?? 0.289;
+  const totalBebanWajib = metrics?.breakdown?.totalBebanWajib || 0;
+  const cadanganTarget4Bln = metrics?.config?.cadangan_tenaga_4bln_target || 100000;
+  const cadanganMonthly = metrics?.breakdown?.cadanganTenagaMonthly || 25000;
+
+  const estDanaKulak = Math.round(omzet * hppRatio);
+  const grossProfitAfterKulak = omzet - estDanaKulak;
+  const bebanWajibPct =
+    totalBebanWajib > 0 ? Math.min(100, Math.round((grossProfitAfterKulak / totalBebanWajib) * 100)) : 100;
+  const surplusAfterBebanWajib = grossProfitAfterKulak - totalBebanWajib;
+
+  // Saldo cadangan 4-bulanan tenaga yang terakumulasi (berbasis bulan berjalan jika margin cukup, plus pembandingan target 100rb)
+  const cadanganBulanIni = grossProfitAfterKulak >= cadanganMonthly ? cadanganMonthly : Math.max(0, grossProfitAfterKulak);
+  const cadanganPct = cadanganTarget4Bln > 0 ? Math.min(100, Math.round((cadanganBulanIni / cadanganTarget4Bln) * 100)) : 0;
+
+  const kulakActual = byCategory['Kulak Ikan'] || 0;
+  const kulakReserveRemaining = Math.max(0, estDanaKulak - kulakActual);
+  const kulakPct = estDanaKulak > 0 ? Math.min(100, Math.round((kulakActual / estDanaKulak) * 100)) : 0;
+
+  const sisaUangBersih = omzet - totalExpense;
+
+  return {
+    monthPrefix,
+    omzet,
+    modalMasuk,
+    totalExpense,
+    byCategory,
+    estDanaKulak,
+    kulakActual,
+    kulakReserveRemaining,
+    kulakPct,
+    grossProfitAfterKulak,
+    bebanWajibPct,
+    surplusAfterBebanWajib,
+    cadanganBulanIni,
+    cadanganTarget4Bln,
+    cadanganPct,
+    sisaUangBersih,
+  };
+}

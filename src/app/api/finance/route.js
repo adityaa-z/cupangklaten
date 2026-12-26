@@ -46,6 +46,15 @@ async function initTables() {
     };
     await checkAndAddColumn('finance_keuangan');
     await checkAndAddColumn('finance_stok_ikan');
+    try {
+        const kRows = await query(
+            `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'finance_keuangan' AND COLUMN_NAME = 'kategori'`
+        );
+        if (kRows.length === 0) {
+            await execute('ALTER TABLE finance_keuangan ADD COLUMN kategori VARCHAR(80) DEFAULT NULL AFTER keterangan');
+        }
+    } catch (_) {}
 }
 
 export async function GET(req) {
@@ -94,12 +103,12 @@ export async function POST(req) {
         };
 
         if (type === 'pengeluaran') {
-            const { tanggal, pengeluaran, harga, keterangan } = data;
+            const { tanggal, pengeluaran, harga, keterangan, kategori } = data;
             if (!pengeluaran || !harga) return NextResponse.json({ error: 'Data tidak lengkap' }, { status: 400 });
             const tgl = resolveDateTime(tanggal);
             const result = await execute(
-                'INSERT INTO finance_keuangan (tanggal, pengeluaran, harga, pendapatan_kotor, keterangan, segmen) VALUES (?, ?, ?, 0, ?, ?)',
-                [tgl, pengeluaran, Number(harga), keterangan || '', seg]
+                'INSERT INTO finance_keuangan (tanggal, pengeluaran, harga, pendapatan_kotor, keterangan, kategori, segmen) VALUES (?, ?, ?, 0, ?, ?, ?)',
+                [tgl, pengeluaran, Number(harga), keterangan || '', kategori || null, seg]
             );
             return NextResponse.json({ id: result.insertId });
 
