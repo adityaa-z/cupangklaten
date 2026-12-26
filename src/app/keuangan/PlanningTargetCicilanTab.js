@@ -8,6 +8,7 @@ import {
   computePlanningMetrics,
   simulateTopupImpact,
   simulateNewLoanImpact,
+  computeDailyJarSplit,
   computeWeeklyClosing,
   computeMonthlyRecap,
 } from '@/lib/financePlanningCalc';
@@ -107,6 +108,9 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
     tenorMonths: '12',
   });
 
+  // Pembagi Toples / Amplop Pemasukan Harian
+  const [dailyJarInput, setDailyJarInput] = useState('100000');
+
   // Checklist eksekusi 30 hari (disimpan di localStorage agar tidak hilang saat refresh)
   const [execChecks, setExecChecks] = useState({});
   useEffect(() => {
@@ -178,6 +182,16 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
         currentMetrics: metrics,
       }),
     [loanSim, metrics]
+  );
+
+  const todayOmzet = useMemo(() => {
+    const today = getTodayWib();
+    return computeWeeklyClosing(keuanganAll, today, today, metrics).omzet;
+  }, [keuanganAll, metrics]);
+
+  const dailyJarSplit = useMemo(
+    () => computeDailyJarSplit(dailyJarInput, metrics),
+    [dailyJarInput, metrics]
   );
 
   const handleSaveConfig = async (e) => {
@@ -548,6 +562,108 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
               <li><strong>Area Kandang (Kolaman / Partaian):</strong> Hasil grosir / partaian dipisahkan agar target harian tetap realistis di 79 ekor stok non-kontes.</li>
             </ul>
           </div>
+        </div>
+      </section>
+
+      {/* ─── 2B. PEMBAGI TOPLES / AMPLOP PEMASUKAN HARIAN ─────────────────── */}
+      <section className="form-panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
+          <div>
+            <h3 className="panel-title" style={{ marginBottom: '3px', borderBottom: 'none', paddingBottom: 0 }}>
+              <i className="fas fa-piggy-bank" style={{ color: '#10b981', marginRight: '6px' }} />
+              Pembagi Toples / Amplop Pemasukan Harian
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8' }}>
+              Masukkan uang penjualan yang masuk hari ini → langsung kelihatan berapa rupiah yang masuk ke masing-masing toples (Kulak, SPinjam, Tenaga, Pakan, VPS, Plastik).
+            </p>
+          </div>
+          {todayOmzet > 0 && (
+            <button
+              type="button"
+              className="btn-home"
+              onClick={() => setDailyJarInput(String(todayOmzet))}
+            >
+              <i className="fas fa-bolt" style={{ color: '#10b981' }} /> Pakai Omzet Hari Ini ({formatRp(todayOmzet)})
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', marginBottom: '1rem' }}>
+          <div style={{ flex: '1 1 200px', maxWidth: '280px' }}>
+            <input
+              className="form-control"
+              type="number"
+              min="0"
+              step="5000"
+              value={dailyJarInput}
+              onChange={(e) => setDailyJarInput(e.target.value)}
+              placeholder="Masukkan pemasukan (Rp)"
+              style={{ fontWeight: 700, fontSize: '0.95rem' }}
+            />
+          </div>
+          {[50000, 100000, 200000, 500000].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => setDailyJarInput(String(preset))}
+              style={{
+                padding: '0.45rem 0.75rem',
+                borderRadius: '8px',
+                border: `1px solid ${Number(dailyJarInput) === preset ? '#10b981' : 'var(--border-color)'}`,
+                background: Number(dailyJarInput) === preset ? 'rgba(16,185,129,0.14)' : 'var(--bg-light)',
+                color: Number(dailyJarInput) === preset ? '#10b981' : 'var(--text-dark)',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {formatRp(preset)}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+          {dailyJarSplit.jars.map((j) => (
+            <div
+              key={j.key}
+              style={{
+                padding: '0.85rem 0.95rem',
+                borderRadius: '11px',
+                background: 'var(--bg-light)',
+                border: '1px solid var(--border-color)',
+                borderLeft: `4px solid ${j.color}`,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-dark)' }}>
+                  <i className={`fas ${j.icon}`} style={{ color: j.color, marginRight: '6px' }} />
+                  {j.name}
+                </span>
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: j.color }}>{j.pctOfIncome}%</span>
+              </div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: j.color, marginTop: '2px' }}>
+                {formatRp(j.amount)}
+              </div>
+              <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
+                Target pos/bln: {formatRp(j.monthlyTarget)}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ marginTop: '0.85rem', padding: '0.7rem 0.9rem', borderRadius: '9px', background: monthly.bebanWajibPct >= 100 ? 'rgba(16,185,129,0.12)' : 'rgba(212,175,55,0.08)', border: `1px solid ${monthly.bebanWajibPct >= 100 ? 'rgba(16,185,129,0.35)' : 'rgba(212,175,55,0.3)'}`, fontSize: '0.78rem', color: 'var(--text-dark)' }}>
+          {monthly.bebanWajibPct >= 100 ? (
+            <>
+              <strong style={{ color: '#10b981' }}>Kabar Baik!</strong> Beban wajib bulan ini ({recapMonth}) sudah <strong>100% terpenuhi</strong>. Dari pemasukan {formatRp(dailyJarSplit.income)}, cukup sisihkan <strong>{formatRp(dailyJarSplit.kulakAmount)}</strong> ke Toples Kulak, dan sisanya <strong>{formatRp(dailyJarSplit.netForObligations)}</strong> sudah jadi <strong>Laba Bersih / Tabungan</strong>!
+            </>
+          ) : (
+            <>
+              <strong>Aturan Main:</strong> Selama beban wajib bulan ini baru <strong>{monthly.bebanWajibPct}%</strong>, bagi setiap pemasukan ke 6 toples di atas. Begitu sudah tembus 100% BEP, porsi <strong>{formatRp(dailyJarSplit.netForObligations)}</strong> (71,1%) otomatis jadi <strong>Laba Bersih kamu</strong>!
+            </>
+          )}
         </div>
       </section>
 

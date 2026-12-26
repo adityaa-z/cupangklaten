@@ -458,3 +458,91 @@ export function computeMonthlyRecap(keuanganRows = [], monthPrefix, metrics) {
     sisaUangBersih,
   };
 }
+
+/**
+ * Kalkulator Pembagi Toples / Amplop Pemasukan Harian.
+ * Contoh: masuk Rp 100.000 -> otomatis dipecah ke Toples Kulak (~28,9%) + Toples Cicilan, Tenaga, Pakan, VPS, Plastik.
+ */
+export function computeDailyJarSplit(rawIncome, metrics) {
+  const income = Math.max(0, Math.round(Number(rawIncome) || 0));
+  const hppRatio = metrics?.stockBenchmark?.hppRatio ?? 0.289;
+  const bd = metrics?.breakdown || {};
+  const totalWajib = Math.max(1, Number(bd.totalBebanWajib || 1));
+
+  // 1. Wajib sisihkan dulu porsi Kulak Restock (~28,9%)
+  const kulakAmount = Math.round(income * hppRatio);
+  const netForObligations = Math.max(0, income - kulakAmount);
+
+  const rawJars = [
+    {
+      key: 'cicilan',
+      name: 'Toples Bayar Cicilan (SPinjam / Utang)',
+      icon: 'fa-hand-holding-usd',
+      color: '#ef4444',
+      monthlyTarget: Number(bd.activeCicilanMonthly || 0),
+    },
+    {
+      key: 'tenaga',
+      name: 'Toples Tenaga Kerja + Cadangan 4-Bln',
+      icon: 'fa-users',
+      color: '#a855f7',
+      monthlyTarget: Number(bd.tenagaMonthly || 0) + Number(bd.cadanganTenagaMonthly || 0),
+    },
+    {
+      key: 'pakan',
+      name: 'Toples Pakan Ikan',
+      icon: 'fa-cookie-bite',
+      color: '#38bdf8',
+      monthlyTarget: Number(bd.pakanMonthly || 0),
+    },
+    {
+      key: 'vps',
+      name: 'Toples Web / VPS / Domain',
+      icon: 'fa-server',
+      color: '#6366f1',
+      monthlyTarget: Number(bd.webVpsMonthly || 0),
+    },
+    {
+      key: 'plastik',
+      name: 'Toples Plastik & Perlengkapan',
+      icon: 'fa-box-open',
+      color: '#14b8a6',
+      monthlyTarget: Number(bd.plastikMonthly || 0) + Number(bd.waterElectricMonthly || 0),
+    },
+  ].filter((j) => j.monthlyTarget > 0);
+
+  let allocatedObl = 0;
+  const obligationJars = rawJars.map((j, idx) => {
+    const share = j.monthlyTarget / totalWajib;
+    const amt =
+      idx === rawJars.length - 1
+        ? Math.max(0, netForObligations - allocatedObl)
+        : Math.round(netForObligations * share);
+    allocatedObl += amt;
+    return {
+      ...j,
+      amount: amt,
+      pctOfIncome: income > 0 ? Number(((amt / income) * 100).toFixed(1)) : 0,
+    };
+  });
+
+  const jars = [
+    {
+      key: 'kulak',
+      name: 'Toples Kulak Restock Ikan',
+      icon: 'fa-fish',
+      color: '#D4AF37',
+      monthlyTarget: Number(metrics?.stockBenchmark?.totalModalNonKontes || 947000),
+      amount: kulakAmount,
+      pctOfIncome: income > 0 ? Number(((kulakAmount / income) * 100).toFixed(1)) : Number((hppRatio * 100).toFixed(1)),
+    },
+    ...obligationJars,
+  ];
+
+  return {
+    income,
+    kulakAmount,
+    netForObligations,
+    jars,
+  };
+}
