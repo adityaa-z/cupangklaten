@@ -198,10 +198,16 @@ export default function JadwalPage() {
 
   const [loading, setLoading] = useState(true);
   const [checks, setChecks] = useState({});
+  const [customEvents, setCustomEvents] = useState([]);
   const [savingKey, setSavingKey] = useState('');
   const [config, setConfig] = useState(DEFAULT_FINANCE_CONFIG);
   const [obligations, setObligations] = useState([]);
   const [keuanganAll, setKeuanganAll] = useState([]);
+
+  // Form tambah agenda/pertemuan khusus
+  const [addOpen, setAddOpen] = useState(false);
+  const [eventForm, setEventForm] = useState({ event_date: todayWib, event_time: '08:00', title: '', notes: '' });
+  const [addingEvent, setAddingEvent] = useState(false);
 
   useEffect(() => {
     if (authStatus === 'unauthenticated') {
@@ -224,6 +230,7 @@ export default function JadwalPage() {
       if (schedRes.ok) {
         const sData = await schedRes.json();
         setChecks(sData.checks || {});
+        setCustomEvents(sData.events || []);
       }
       if (planRes.ok) {
         const pData = await planRes.json();
@@ -288,20 +295,23 @@ export default function JadwalPage() {
         dailyBepOmzet,
         minFishDaily,
       });
-      const doneCount = tasks.filter((t) => !!checks[`${dateStr}:${t.key}`]).length;
+      const dayEvents = customEvents.filter((ev) => ev.event_date === dateStr);
+      const doneRoutine = tasks.filter((t) => !!checks[`${dateStr}:${t.key}`]).length;
+      const doneEvents = dayEvents.filter((ev) => ev.is_done).length;
       list.push({
         dayNum: d,
         dateStr,
         dayOfWeek: dow,
         dayName: DAY_NAMES_ID[dow],
         tasks,
-        doneCount,
-        totalCount: tasks.length,
+        events: dayEvents,
+        doneCount: doneRoutine + doneEvents,
+        totalCount: tasks.length + dayEvents.length,
         actualOmzet: dailyActualOmzetMap[dateStr] || 0,
       });
     }
     return list;
-  }, [selectedMonth, daysInMonth, dailyWajib, dailyBepOmzet, minFishDaily, checks, dailyActualOmzetMap]);
+  }, [selectedMonth, daysInMonth, dailyWajib, dailyBepOmzet, minFishDaily, checks, customEvents, dailyActualOmzetMap]);
 
   const activeDay = useMemo(
     () => calendarDays.find((d) => d.dateStr === selectedDate) || calendarDays[0],
@@ -343,6 +353,59 @@ export default function JadwalPage() {
     } finally {
       setSavingKey('');
     }
+  };
+
+  const handleAddEvent = async (e) => {
+    e.preventDefault();
+    if (!eventForm.title.trim() || !eventForm.event_date) return;
+    setAddingEvent(true);
+    try {
+      const res = await fetch('/api/jadwal/', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(eventForm),
+      });
+      const data = await res.json();
+      if (res.ok && data.event) {
+        if (data.event.event_date.startsWith(selectedMonth)) {
+          setCustomEvents((prev) =>
+            [...prev, data.event].sort((a, b) =>
+              `${a.event_date} ${a.event_time}`.localeCompare(`${b.event_date} ${b.event_time}`)
+            )
+          );
+        } else {
+          setSelectedMonth(data.event.event_date.slice(0, 7));
+        }
+        setSelectedDate(data.event.event_date);
+        setEventForm({ event_date: data.event.event_date, event_time: '08:00', title: '', notes: '' });
+        setAddOpen(false);
+      }
+    } finally {
+      setAddingEvent(false);
+    }
+  };
+
+  const handleToggleEvent = async (ev) => {
+    const nextDone = !ev.is_done;
+    setCustomEvents((prev) => prev.map((x) => (x.id === ev.id ? { ...x, is_done: nextDone } : x)));
+    try {
+      const res = await fetch('/api/jadwal/', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: ev.id, is_done: nextDone }),
+      });
+      if (!res.ok) {
+        setCustomEvents((prev) => prev.map((x) => (x.id === ev.id ? { ...x, is_done: !nextDone } : x)));
+      }
+    } catch {
+      setCustomEvents((prev) => prev.map((x) => (x.id === ev.id ? { ...x, is_done: !nextDone } : x)));
+    }
+  };
+
+  const handleDeleteEvent = async (evId) => {
+    if (!confirm('Hapus jadwal tambahan ini?')) return;
+    setCustomEvents((prev) => prev.filter((x) => x.id !== evId));
+    await fetch(`/api/jadwal/?id=${evId}`, { method: 'DELETE' });
   };
 
   if (authStatus === 'loading' || loading) {
@@ -443,6 +506,7 @@ export default function JadwalPage() {
               <span><span className="jd-day-dot" style={{ display: 'inline-block', background: '#06b6d4', marginRight: '4px' }} />Kuras (Min/Sen)</span>
               <span><span className="jd-day-dot" style={{ display: 'inline-block', background: '#ef4444', marginRight: '4px' }} />SPinjam (Tgl 5 &amp; 27)</span>
               <span><span className="jd-day-dot" style={{ display: 'inline-block', background: '#ec4899', marginRight: '4px' }} />Live Lelang</span>
+              <span><span className="jd-day-dot" style={{ display: 'inline-block', background: '#a855f7', marginRight: '4px' }} />Agenda Khusus</span>
               <span><span className="jd-day-dot" style={{ display: 'inline-block', background: '#10b981', marginRight: '4px' }} />Selesai 100%</span>
             </div>
           </div>
@@ -477,6 +541,7 @@ export default function JadwalPage() {
                     {isKuras && <span className="jd-day-dot" style={{ background: '#06b6d4' }} title="Kuras Air" />}
                     {isDue && <span className="jd-day-dot" style={{ background: '#ef4444' }} title="Jatuh Tempo SPinjam" />}
                     {isLive && <span className="jd-day-dot" style={{ background: '#ec4899' }} title="Live Lelang" />}
+                    {d.events.length > 0 && <span className="jd-day-dot" style={{ background: '#a855f7' }} title={`${d.events.length} Agenda Khusus`} />}
                   </div>
                 </button>
               );
@@ -515,10 +580,160 @@ export default function JadwalPage() {
                 </div>
               </div>
 
-              <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '13px', fontWeight: 700, color: activeDay.doneCount === activeDay.totalCount ? '#10b981' : '#fbbf24' }}>
-                {activeDay.doneCount} / {activeDay.totalCount} Selesai
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEventForm((prev) => ({ ...prev, event_date: activeDay.dateStr }));
+                    setAddOpen((v) => !v);
+                  }}
+                  style={{
+                    padding: '7px 13px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    background: '#a855f7',
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <i className={`fas ${addOpen ? 'fa-times' : 'fa-plus'}`} />
+                  <span>{addOpen ? 'Tutup Form' : 'Tambah Jadwal / Agenda'}</span>
+                </button>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: '13px', fontWeight: 700, color: activeDay.doneCount === activeDay.totalCount ? '#10b981' : '#fbbf24' }}>
+                  {activeDay.doneCount} / {activeDay.totalCount} Selesai
+                </div>
               </div>
             </div>
+
+            {/* Form Tambah Jadwal / Pertemuan Khusus */}
+            {addOpen && (
+              <form
+                onSubmit={handleAddEvent}
+                style={{
+                  padding: '14px',
+                  borderRadius: '11px',
+                  background: 'rgba(168, 85, 247, 0.09)',
+                  border: '1px solid rgba(168, 85, 247, 0.35)',
+                  marginBottom: '14px',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                  gap: '10px',
+                  alignItems: 'end',
+                }}
+              >
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', color: 'var(--ed-ink-muted)', marginBottom: '4px' }}>Tanggal *</label>
+                  <input
+                    type="date"
+                    required
+                    value={eventForm.event_date}
+                    onChange={(e) => setEventForm({ ...eventForm, event_date: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--ed-rule-strong)', background: 'var(--ed-bg-elevated)', color: 'var(--ed-ink)', fontSize: '12.5px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', color: 'var(--ed-ink-muted)', marginBottom: '4px' }}>Jam *</label>
+                  <input
+                    type="time"
+                    required
+                    value={eventForm.event_time}
+                    onChange={(e) => setEventForm({ ...eventForm, event_time: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--ed-rule-strong)', background: 'var(--ed-bg-elevated)', color: 'var(--ed-ink)', fontSize: '12.5px' }}
+                  />
+                </div>
+                <div style={{ gridColumn: 'span 2' }}>
+                  <label style={{ display: 'block', fontSize: '11px', color: 'var(--ed-ink-muted)', marginBottom: '4px' }}>Nama Jadwal / Pertemuan *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: Beli cacing sutra / COD pembeli / Ketemu supplier"
+                    value={eventForm.title}
+                    onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--ed-rule-strong)', background: 'var(--ed-bg-elevated)', color: 'var(--ed-ink)', fontSize: '12.5px' }}
+                  />
+                </div>
+                <div style={{ gridColumn: 'span 2' }}>
+                  <label style={{ display: 'block', fontSize: '11px', color: 'var(--ed-ink-muted)', marginBottom: '4px' }}>Catatan (Opsional)</label>
+                  <input
+                    type="text"
+                    placeholder="Lokasi, kontak, atau nominal..."
+                    value={eventForm.notes}
+                    onChange={(e) => setEventForm({ ...eventForm, notes: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--ed-rule-strong)', background: 'var(--ed-bg-elevated)', color: 'var(--ed-ink)', fontSize: '12.5px' }}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={addingEvent}
+                  style={{
+                    padding: '9px 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: '#a855f7',
+                    color: '#ffffff',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {addingEvent ? 'Menyimpan...' : 'Simpan Agenda'}
+                </button>
+              </form>
+            )}
+
+            {/* Daftar Agenda Khusus di Tanggal Ini */}
+            {activeDay.events && activeDay.events.length > 0 && (
+              <div style={{ marginBottom: '12px' }}>
+                <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono), monospace', fontWeight: 700, color: '#c084fc', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '6px' }}>
+                  Agenda / Pertemuan Khusus ({activeDay.events.length})
+                </div>
+                <div className="jd-task-list">
+                  {activeDay.events.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className={`jd-task-item ${ev.is_done ? 'done' : ''}`}
+                      style={{ borderLeft: '3px solid #a855f7' }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={ev.is_done}
+                        onChange={() => handleToggleEvent(ev)}
+                        style={{ marginTop: '3px', width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0, cursor: 'pointer' }}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }} onClick={() => handleToggleEvent(ev)}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap', marginBottom: '3px' }}>
+                          <span className="jd-task-time" style={{ background: 'rgba(168, 85, 247, 0.2)', color: '#d8b4fe' }}>
+                            {ev.event_time} WIB
+                          </span>
+                          <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: 'rgba(168, 85, 247, 0.16)', color: '#c084fc' }}>
+                            Agenda Khusus
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '13.5px', fontWeight: 700, textDecoration: ev.is_done ? 'line-through' : 'none', opacity: ev.is_done ? 0.65 : 1 }}>
+                          {ev.title}
+                        </div>
+                        {ev.notes && (
+                          <div style={{ fontSize: '12px', color: 'var(--ed-ink-muted)', marginTop: '2px' }}>{ev.notes}</div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteEvent(ev.id)}
+                        style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', borderRadius: '7px', padding: '5px 8px', cursor: 'pointer', fontSize: '11px' }}
+                        title="Hapus agenda"
+                      >
+                        <i className="fas fa-trash" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="jd-task-list">
               {activeDay.tasks.map((task) => {
