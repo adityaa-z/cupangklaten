@@ -110,8 +110,7 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
   });
   const [guideFundAmount, setGuideFundAmount] = useState('1990000');
 
-  // Pembagi Toples / Amplop Pemasukan Harian + Saldo Fisik Toples (disimpan di localStorage agar sinkron dengan toples asli)
-  const [dailyJarInput, setDailyJarInput] = useState('100000');
+  // Saldo Fisik Toples Mingguan (disimpan di localStorage agar sinkron dengan toples asli)
   const [jarBalances, setJarBalances] = useState({});
   const [jarPulseKey, setJarPulseKey] = useState(null);
 
@@ -132,23 +131,6 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
       setJarPulseKey(pulse);
       setTimeout(() => setJarPulseKey(null), 900);
     }
-  };
-
-  const handlePourDailyIntoJars = () => {
-    if (!dailyJarSplit?.income) return;
-    updateJarBalances((prev) => {
-      const next = { ...prev };
-      if (monthly.bebanWajibPct >= 100) {
-        next.kulak = (Number(next.kulak) || 0) + dailyJarSplit.kulakAmount;
-        next.laba = (Number(next.laba) || 0) + dailyJarSplit.netForObligations;
-      } else {
-        for (const j of dailyJarSplit.jars) {
-          next[j.key] = (Number(next[j.key]) || 0) + j.amount;
-        }
-      }
-      return next;
-    }, 'ALL');
-    onToast(`Berhasil menuang ${formatRp(dailyJarSplit.income)} ke toples virtual!`);
   };
 
   // Checklist eksekusi 30 hari (disimpan di localStorage agar tidak hilang saat refresh)
@@ -224,14 +206,9 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
     [loanSim, metrics]
   );
 
-  const todayOmzet = useMemo(() => {
-    const today = getTodayWib();
-    return computeWeeklyClosing(keuanganAll, today, today, metrics).omzet;
-  }, [keuanganAll, metrics]);
-
   const dailyJarSplit = useMemo(
-    () => computeDailyJarSplit(dailyJarInput, metrics),
-    [dailyJarInput, metrics]
+    () => computeDailyJarSplit(0, metrics),
+    [metrics]
   );
 
   const handleSaveConfig = async (e) => {
@@ -605,80 +582,29 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
         </div>
       </section>
 
-      {/* ─── 2B. PEMBAGI TOPLES / AMPLOP PEMASUKAN HARIAN ─────────────────── */}
+      {/* ─── 2B. TRACKER TOPLES MINGGUAN (VISUAL ANIMASI) ─────────────────── */}
       <section className="form-panel">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
           <div>
             <h3 className="panel-title" style={{ marginBottom: '3px', borderBottom: 'none', paddingBottom: 0 }}>
               <i className="fas fa-piggy-bank" style={{ color: '#10b981', marginRight: '6px' }} />
-              Pembagi Toples / Amplop Pemasukan Harian
+              Toples Target Mingguan (Samakan dengan Toples Asli)
             </h3>
             <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8' }}>
-              Masukkan uang penjualan yang masuk hari ini → langsung kelihatan berapa rupiah yang masuk ke masing-masing toples (Kulak, SPinjam, Tenaga, Pakan, VPS, Plastik).
+              Klik <strong>+10rb / +50rb</strong> di tiap toples setiap kali kamu memasukkan uang kertas ke toples aslimu — langsung terlihat <strong>kurang berapa</strong> lagi minggu ini.
             </p>
           </div>
-          {todayOmzet > 0 && (
-            <button
-              type="button"
-              className="btn-home"
-              onClick={() => setDailyJarInput(String(todayOmzet))}
-            >
-              <i className="fas fa-bolt" style={{ color: '#10b981' }} /> Pakai Omzet Hari Ini ({formatRp(todayOmzet)})
-            </button>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', marginBottom: '1rem' }}>
-          <div style={{ flex: '1 1 180px', maxWidth: '240px' }}>
-            <input
-              className="form-control"
-              type="number"
-              min="0"
-              step="5000"
-              value={dailyJarInput}
-              onChange={(e) => setDailyJarInput(e.target.value)}
-              placeholder="Masukkan pemasukan (Rp)"
-              style={{ fontWeight: 700, fontSize: '0.95rem' }}
-            />
-          </div>
-          {[50000, 100000, 200000, 500000].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => setDailyJarInput(String(preset))}
-              style={{
-                padding: '0.45rem 0.75rem',
-                borderRadius: '8px',
-                border: `1px solid ${Number(dailyJarInput) === preset ? '#10b981' : 'var(--border-color)'}`,
-                background: Number(dailyJarInput) === preset ? 'rgba(16,185,129,0.14)' : 'var(--bg-light)',
-                color: Number(dailyJarInput) === preset ? '#10b981' : 'var(--text-dark)',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {formatRp(preset)}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="btn-submit"
-            style={{ width: 'auto', padding: '0.48rem 0.9rem', fontSize: '0.78rem', background: 'linear-gradient(135deg,#10b981,#059669)' }}
-            onClick={handlePourDailyIntoJars}
-          >
-            <i className="fas fa-coins" /> Tuang ke Toples
-          </button>
           <button
             type="button"
             className="btn-home"
-            style={{ padding: '0.45rem 0.75rem', fontSize: '0.76rem' }}
+            style={{ padding: '0.45rem 0.85rem', fontSize: '0.78rem' }}
             onClick={() => {
-              if (!confirm('Kosongkan semua isi toples virtual untuk mulai bulan baru?')) return;
+              if (!confirm('Reset semua isi toples ke Rp 0 untuk mulai minggu baru?')) return;
               updateJarBalances({});
-              onToast('Semua toples virtual dikosongkan.');
+              onToast('Semua toples di-reset untuk minggu baru.');
             }}
           >
-            <i className="fas fa-redo" /> Reset Isi
+            <i className="fas fa-redo" /> Reset Minggu Baru
           </button>
         </div>
 
@@ -691,16 +617,20 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
               name: 'Toples Laba Bersih & Tabungan',
               icon: 'fa-gem',
               color: '#10b981',
-              monthlyTarget: Math.max(500000, metrics.targets.safe.monthly - metrics.targets.bep.monthly),
               weeklyRounded: 0,
               monthlyRounded: 0,
-              amount: monthly.bebanWajibPct >= 100 ? dailyJarSplit.netForObligations : 0,
-              pctOfIncome: monthly.bebanWajibPct >= 100 ? Number((100 - metrics.stockBenchmark.hppPercent).toFixed(1)) : 0,
             },
           ].map((j) => {
             const savedBal = Number(jarBalances[j.key] || 0);
-            const targetFill = j.key === 'kulak' ? j.bepMonthlyRounded : j.monthlyRounded || j.monthlyTarget;
-            const fillPct = targetFill > 0 ? Math.min(100, Math.round((savedBal / targetFill) * 100)) : 0;
+            const weeklyGoal = j.key === 'kulak' ? j.bepWeeklyRounded : j.weeklyRounded;
+            const remaining = weeklyGoal > 0 ? Math.max(0, weeklyGoal - savedBal) : 0;
+            const isFull = weeklyGoal > 0 && savedBal >= weeklyGoal;
+            const fillPct =
+              weeklyGoal > 0
+                ? Math.min(100, Math.round((savedBal / weeklyGoal) * 100))
+                : savedBal > 0
+                  ? Math.min(100, Math.max(18, Math.round((savedBal / 200000) * 100)))
+                  : 0;
             const isPulsing = jarPulseKey === 'ALL' || jarPulseKey === j.key;
 
             return (
@@ -711,7 +641,7 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
                   padding: '0.9rem 0.85rem',
                   borderRadius: '14px',
                   background: 'var(--bg-light)',
-                  border: `1px solid ${fillPct >= 100 ? j.color : 'var(--border-color)'}`,
+                  border: `1px solid ${isFull ? '#10b981' : 'var(--border-color)'}`,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -723,10 +653,10 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
                 <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.69rem' }}>
                   <span style={{ fontWeight: 700, color: j.color }}>
                     <i className={`fas ${j.icon}`} style={{ marginRight: '4px' }} />
-                    {j.pctOfIncome > 0 ? `${j.pctOfIncome}%` : 'Bonus'}
+                    {j.key === 'laba' ? 'Bonus' : 'Wajib/Mgg'}
                   </span>
-                  <span style={{ fontWeight: 700, color: fillPct >= 100 ? '#10b981' : '#94a3b8' }}>
-                    {fillPct >= 100 ? 'PENUH ✓' : `${fillPct}%`}
+                  <span style={{ fontWeight: 700, color: isFull ? '#10b981' : '#94a3b8' }}>
+                    {j.key === 'laba' ? (savedBal > 0 ? 'TERISI' : '0%') : isFull ? 'PENUH ✓' : `${fillPct}%`}
                   </span>
                 </div>
 
@@ -755,17 +685,41 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
                   {j.name}
                 </div>
 
-                {/* Jatah dari input harian saat ini */}
-                <div style={{ padding: '4px 8px', borderRadius: '7px', background: `${j.color}18`, border: `1px solid ${j.color}44`, width: '100%' }}>
-                  <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>Jatah dari {formatRp(dailyJarSplit.income)}:</div>
-                  <div style={{ fontSize: '0.98rem', fontWeight: 800, color: j.color }}>+{formatRp(j.amount)}</div>
+                {/* Status Kurang Berapa Minggu Ini */}
+                <div
+                  style={{
+                    padding: '5px 8px',
+                    borderRadius: '8px',
+                    background: isFull ? 'rgba(16,185,129,0.14)' : `${j.color}18`,
+                    border: `1px solid ${isFull ? 'rgba(16,185,129,0.45)' : `${j.color}44`}`,
+                    width: '100%',
+                  }}
+                >
+                  {j.key === 'laba' ? (
+                    <>
+                      <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>Terkumpul di Toples:</div>
+                      <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#10b981' }}>{formatRp(savedBal)}</div>
+                    </>
+                  ) : isFull ? (
+                    <>
+                      <div style={{ fontSize: '0.66rem', color: '#10b981', fontWeight: 700 }}>Target Minggu Ini:</div>
+                      <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#10b981' }}>
+                        PENUH ✓ {savedBal > weeklyGoal ? `(+${formatRp(savedBal - weeklyGoal)})` : ''}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>Kurang minggu ini:</div>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 800, color: j.color }}>{formatRp(remaining)}</div>
+                    </>
+                  )}
                 </div>
 
                 {/* Label Bulat Puluhan Ribu (sama seperti label spidol di toples asli) */}
                 <div style={{ width: '100%', paddingTop: '5px', borderTop: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.7rem', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   {j.key === 'kulak' ? (
                     <>
-                      <span>Label/mgg: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepWeeklyRounded)} – {formatRp(j.weeklyRounded)}</strong></span>
+                      <span>Target/mgg: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepWeeklyRounded)} – {formatRp(j.weeklyRounded)}</strong></span>
                       <span>Total/bln: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepMonthlyRounded)} – {formatRp(j.monthlyRounded)}</strong></span>
                     </>
                   ) : j.key === 'laba' ? (
@@ -775,18 +729,18 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
                     </>
                   ) : (
                     <>
-                      <span>Label/mgg: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.weeklyRounded)}</strong></span>
+                      <span>Target/mgg: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.weeklyRounded)}</strong></span>
                       <span>Total/bln: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.monthlyRounded)}</strong></span>
                     </>
                   )}
                 </div>
 
                 {/* Tombol cepat samakan dengan uang di toples asli */}
-                <div style={{ display: 'flex', gap: '5px', width: '100%', marginTop: '2px' }}>
+                <div style={{ display: 'flex', gap: '4px', width: '100%', marginTop: '2px' }}>
                   <button
                     type="button"
                     onClick={() => updateJarBalances((p) => ({ ...p, [j.key]: Math.max(0, (Number(p[j.key]) || 0) - 10000) }), j.key)}
-                    style={{ flex: 1, padding: '4px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'transparent', color: '#ef4444', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                    style={{ flex: 1, padding: '4px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'transparent', color: '#ef4444', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
                     title="Kurangi Rp 10.000"
                   >
                     -10rb
@@ -794,10 +748,18 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
                   <button
                     type="button"
                     onClick={() => updateJarBalances((p) => ({ ...p, [j.key]: (Number(p[j.key]) || 0) + 10000 }), j.key)}
-                    style={{ flex: 1, padding: '4px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'transparent', color: '#10b981', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                    style={{ flex: 1, padding: '4px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'transparent', color: '#10b981', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
                     title="Tambah Rp 10.000"
                   >
                     +10rb
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateJarBalances((p) => ({ ...p, [j.key]: (Number(p[j.key]) || 0) + 50000 }), j.key)}
+                    style={{ flex: 1, padding: '4px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'rgba(16,185,129,0.1)', color: '#10b981', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
+                    title="Tambah Rp 50.000"
+                  >
+                    +50rb
                   </button>
                 </div>
               </div>
@@ -805,31 +767,45 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
           })}
         </div>
 
-        <div
-          style={{
-            marginTop: '0.85rem',
-            padding: '0.75rem 0.95rem',
-            borderRadius: '10px',
-            background: 'var(--bg-light)',
-            border: '1px solid var(--border-color)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            gap: '0.6rem 1.2rem',
-            fontSize: '0.78rem',
-          }}
-        >
-          <span>
-            <strong>Total 5 Toples Wajib (Bulat):</strong>{' '}
-            <strong style={{ color: '#ef4444' }}>{formatRp(dailyJarSplit.totalWajibWeeklyRounded)} / minggu</strong>
-            {' · '}
-            <strong style={{ color: '#ef4444' }}>{formatRp(dailyJarSplit.totalWajibMonthlyRounded)} / bulan</strong>
-          </span>
-          <span>
-            <strong>Total Semua Toples (Wajib + Kulak):</strong>{' '}
-            <strong style={{ color: '#f59e0b' }}>{formatRp(dailyJarSplit.totalWajibWeeklyRounded + dailyJarSplit.kulakBepWeeklyRounded)} – {formatRp(dailyJarSplit.totalWajibWeeklyRounded + dailyJarSplit.kulakFullWeeklyRounded)} / minggu</strong>
-          </span>
-        </div>
+        {/* Ringkasan Total Terkumpul vs Target Mingguan */}
+        {(() => {
+          const totalInJars = dailyJarSplit.jars.reduce((s, j) => s + Number(jarBalances[j.key] || 0), 0);
+          const totalWeeklyTargetMin = dailyJarSplit.totalWajibWeeklyRounded + dailyJarSplit.kulakBepWeeklyRounded;
+          const totalKurang = Math.max(0, totalWeeklyTargetMin - totalInJars);
+          return (
+            <div
+              style={{
+                marginTop: '0.85rem',
+                padding: '0.75rem 0.95rem',
+                borderRadius: '10px',
+                background: 'var(--bg-light)',
+                border: '1px solid var(--border-color)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                gap: '0.6rem 1.2rem',
+                fontSize: '0.78rem',
+              }}
+            >
+              <span>
+                <strong>Total 6 Toples Terisi Minggu Ini:</strong>{' '}
+                <strong style={{ color: '#10b981' }}>{formatRp(totalInJars)}</strong>
+                {' / '}
+                <strong>{formatRp(totalWeeklyTargetMin)}</strong>
+              </span>
+              <span>
+                {totalKurang === 0 ? (
+                  <strong style={{ color: '#10b981' }}>Target Mingguan Sudah PENUH ✓ (Sisa masuk Toples Laba Bersih!)</strong>
+                ) : (
+                  <>
+                    <strong>Total Kurang Minggu Ini:</strong>{' '}
+                    <strong style={{ color: '#f59e0b' }}>{formatRp(totalKurang)}</strong>
+                  </>
+                )}
+              </span>
+            </div>
+          );
+        })()}
 
         <style>{`
           .ck-jar-card { transition: transform 0.25s ease, box-shadow 0.25s ease; }
@@ -917,17 +893,6 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
           }
         `}</style>
 
-        <div style={{ marginTop: '0.85rem', padding: '0.7rem 0.9rem', borderRadius: '9px', background: monthly.bebanWajibPct >= 100 ? 'rgba(16,185,129,0.12)' : 'rgba(212,175,55,0.08)', border: `1px solid ${monthly.bebanWajibPct >= 100 ? 'rgba(16,185,129,0.35)' : 'rgba(212,175,55,0.3)'}`, fontSize: '0.78rem', color: 'var(--text-dark)' }}>
-          {monthly.bebanWajibPct >= 100 ? (
-            <>
-              <strong style={{ color: '#10b981' }}>Kabar Baik!</strong> Beban wajib bulan ini ({recapMonth}) sudah <strong>100% terpenuhi</strong>. Dari pemasukan {formatRp(dailyJarSplit.income)}, cukup sisihkan <strong>{formatRp(dailyJarSplit.kulakAmount)}</strong> ke Toples Kulak, dan sisanya <strong>{formatRp(dailyJarSplit.netForObligations)}</strong> sudah jadi <strong>Laba Bersih / Tabungan</strong>!
-            </>
-          ) : (
-            <>
-              <strong>Aturan Main:</strong> Selama beban wajib bulan ini baru <strong>{monthly.bebanWajibPct}%</strong>, bagi setiap pemasukan ke 6 toples di atas. Begitu sudah tembus 100% BEP, porsi <strong>{formatRp(dailyJarSplit.netForObligations)}</strong> (71,1%) otomatis jadi <strong>Laba Bersih kamu</strong>!
-            </>
-          )}
-        </div>
       </section>
 
       {/* ─── 3. PEMBUKUAN HYBRID: TUTUP KAS MINGGUAN & REKAP BULANAN ──────── */}
