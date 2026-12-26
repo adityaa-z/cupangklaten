@@ -29,6 +29,12 @@ export function formatRp(n) {
   return `${sign}Rp ${Math.abs(num).toLocaleString('id-ID')}`;
 }
 
+export function roundUp10k(n) {
+  const num = Math.max(0, Number(n) || 0);
+  if (num === 0) return 0;
+  return Math.ceil(num / 10000) * 10000;
+}
+
 export function normalizeConfig(raw = {}) {
   const num = (v, fallback) => {
     const n = Number(v);
@@ -524,15 +530,22 @@ export function computeDailyJarSplit(rawIncome, metrics) {
         ? Math.max(0, netForObligations - allocatedObl)
         : Math.round(netForObligations * share);
     allocatedObl += amt;
+    const weeklyRaw = Math.round(j.monthlyTarget / weeks);
+    const weeklyRounded = roundUp10k(weeklyRaw);
     return {
       ...j,
-      weeklyTarget: Math.round(j.monthlyTarget / weeks),
+      weeklyTarget: weeklyRaw,
+      weeklyRounded,
+      monthlyRounded: weeklyRounded * weeks,
       amount: amt,
       pctOfIncome: income > 0 ? Number(((amt / income) * 100).toFixed(1)) : 0,
     };
   });
 
   const kulakFullMonthly = Number(metrics?.stockBenchmark?.totalModalNonKontes || 947000);
+  const kulakFullWeeklyRaw = Math.round(kulakFullMonthly / weeks);
+  const kulakFullWeeklyRounded = roundUp10k(kulakFullWeeklyRaw);
+  const kulakBepWeeklyRounded = roundUp10k(kulakBepWeekly);
   const jars = [
     {
       key: 'kulak',
@@ -540,14 +553,20 @@ export function computeDailyJarSplit(rawIncome, metrics) {
       icon: 'fa-fish',
       color: '#D4AF37',
       monthlyTarget: kulakFullMonthly,
-      weeklyTarget: Math.round(kulakFullMonthly / weeks),
+      weeklyTarget: kulakFullWeeklyRaw,
+      weeklyRounded: kulakFullWeeklyRounded,
+      monthlyRounded: kulakFullWeeklyRounded * weeks,
       bepMonthlyTarget: kulakBepMonthly,
       bepWeeklyTarget: kulakBepWeekly,
+      bepWeeklyRounded: kulakBepWeeklyRounded,
+      bepMonthlyRounded: kulakBepWeeklyRounded * weeks,
       amount: kulakAmount,
       pctOfIncome: income > 0 ? Number(((kulakAmount / income) * 100).toFixed(1)) : Number((hppRatio * 100).toFixed(1)),
     },
     ...obligationJars,
   ];
+
+  const totalWajibWeeklyRounded = obligationJars.reduce((s, j) => s + j.weeklyRounded, 0);
 
   return {
     income,
@@ -555,10 +574,14 @@ export function computeDailyJarSplit(rawIncome, metrics) {
     netForObligations,
     totalWajibMonthly: Number(bd.totalBebanWajib || 0),
     totalWajibWeekly: Math.round(Number(bd.totalBebanWajib || 0) / weeks),
+    totalWajibWeeklyRounded,
+    totalWajibMonthlyRounded: totalWajibWeeklyRounded * weeks,
     kulakBepMonthly,
     kulakBepWeekly,
+    kulakBepWeeklyRounded,
     kulakFullMonthly,
-    kulakFullWeekly: Math.round(kulakFullMonthly / weeks),
+    kulakFullWeekly: kulakFullWeeklyRaw,
+    kulakFullWeeklyRounded,
     jars,
   };
 }

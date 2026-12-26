@@ -110,8 +110,46 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
   });
   const [guideFundAmount, setGuideFundAmount] = useState('1990000');
 
-  // Pembagi Toples / Amplop Pemasukan Harian
+  // Pembagi Toples / Amplop Pemasukan Harian + Saldo Fisik Toples (disimpan di localStorage agar sinkron dengan toples asli)
   const [dailyJarInput, setDailyJarInput] = useState('100000');
+  const [jarBalances, setJarBalances] = useState({});
+  const [jarPulseKey, setJarPulseKey] = useState(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('ck_toples_balances_v1');
+      if (saved) setJarBalances(JSON.parse(saved));
+    } catch (_) {}
+  }, []);
+
+  const updateJarBalances = (updater, pulse = null) => {
+    setJarBalances((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      try { localStorage.setItem('ck_toples_balances_v1', JSON.stringify(next)); } catch (_) {}
+      return next;
+    });
+    if (pulse) {
+      setJarPulseKey(pulse);
+      setTimeout(() => setJarPulseKey(null), 900);
+    }
+  };
+
+  const handlePourDailyIntoJars = () => {
+    if (!dailyJarSplit?.income) return;
+    updateJarBalances((prev) => {
+      const next = { ...prev };
+      if (monthly.bebanWajibPct >= 100) {
+        next.kulak = (Number(next.kulak) || 0) + dailyJarSplit.kulakAmount;
+        next.laba = (Number(next.laba) || 0) + dailyJarSplit.netForObligations;
+      } else {
+        for (const j of dailyJarSplit.jars) {
+          next[j.key] = (Number(next[j.key]) || 0) + j.amount;
+        }
+      }
+      return next;
+    }, 'ALL');
+    onToast(`Berhasil menuang ${formatRp(dailyJarSplit.income)} ke toples virtual!`);
+  };
 
   // Checklist eksekusi 30 hari (disimpan di localStorage agar tidak hilang saat refresh)
   const [execChecks, setExecChecks] = useState({});
@@ -591,7 +629,7 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', marginBottom: '1rem' }}>
-          <div style={{ flex: '1 1 200px', maxWidth: '280px' }}>
+          <div style={{ flex: '1 1 180px', maxWidth: '240px' }}>
             <input
               className="form-control"
               type="number"
@@ -622,48 +660,149 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
               {formatRp(preset)}
             </button>
           ))}
+          <button
+            type="button"
+            className="btn-submit"
+            style={{ width: 'auto', padding: '0.48rem 0.9rem', fontSize: '0.78rem', background: 'linear-gradient(135deg,#10b981,#059669)' }}
+            onClick={handlePourDailyIntoJars}
+          >
+            <i className="fas fa-coins" /> Tuang ke Toples
+          </button>
+          <button
+            type="button"
+            className="btn-home"
+            style={{ padding: '0.45rem 0.75rem', fontSize: '0.76rem' }}
+            onClick={() => {
+              if (!confirm('Kosongkan semua isi toples virtual untuk mulai bulan baru?')) return;
+              updateJarBalances({});
+              onToast('Semua toples virtual dikosongkan.');
+            }}
+          >
+            <i className="fas fa-redo" /> Reset Isi
+          </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
-          {dailyJarSplit.jars.map((j) => (
-            <div
-              key={j.key}
-              style={{
-                padding: '0.85rem 0.95rem',
-                borderRadius: '11px',
-                background: 'var(--bg-light)',
-                border: '1px solid var(--border-color)',
-                borderLeft: `4px solid ${j.color}`,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '3px',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-dark)' }}>
-                  <i className={`fas ${j.icon}`} style={{ color: j.color, marginRight: '6px' }} />
+        {/* Visual Animasi Toples Kaca */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '0.9rem' }}>
+          {[
+            ...dailyJarSplit.jars,
+            {
+              key: 'laba',
+              name: 'Toples Laba Bersih & Tabungan',
+              icon: 'fa-gem',
+              color: '#10b981',
+              monthlyTarget: Math.max(500000, metrics.targets.safe.monthly - metrics.targets.bep.monthly),
+              weeklyRounded: 0,
+              monthlyRounded: 0,
+              amount: monthly.bebanWajibPct >= 100 ? dailyJarSplit.netForObligations : 0,
+              pctOfIncome: monthly.bebanWajibPct >= 100 ? Number((100 - metrics.stockBenchmark.hppPercent).toFixed(1)) : 0,
+            },
+          ].map((j) => {
+            const savedBal = Number(jarBalances[j.key] || 0);
+            const targetFill = j.key === 'kulak' ? j.bepMonthlyRounded : j.monthlyRounded || j.monthlyTarget;
+            const fillPct = targetFill > 0 ? Math.min(100, Math.round((savedBal / targetFill) * 100)) : 0;
+            const isPulsing = jarPulseKey === 'ALL' || jarPulseKey === j.key;
+
+            return (
+              <div
+                key={j.key}
+                className={`ck-jar-card ${isPulsing ? 'is-pulsing' : ''}`}
+                style={{
+                  padding: '0.9rem 0.85rem',
+                  borderRadius: '14px',
+                  background: 'var(--bg-light)',
+                  border: `1px solid ${fillPct >= 100 ? j.color : 'var(--border-color)'}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  gap: '7px',
+                  position: 'relative',
+                }}
+              >
+                <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.69rem' }}>
+                  <span style={{ fontWeight: 700, color: j.color }}>
+                    <i className={`fas ${j.icon}`} style={{ marginRight: '4px' }} />
+                    {j.pctOfIncome > 0 ? `${j.pctOfIncome}%` : 'Bonus'}
+                  </span>
+                  <span style={{ fontWeight: 700, color: fillPct >= 100 ? '#10b981' : '#94a3b8' }}>
+                    {fillPct >= 100 ? 'PENUH ✓' : `${fillPct}%`}
+                  </span>
+                </div>
+
+                {/* Animasi Toples Kaca */}
+                <div className="ck-jar-wrap" aria-hidden="true">
+                  <div className="ck-jar-lid" />
+                  <div className="ck-jar-neck" />
+                  <div className="ck-jar-body" style={{ borderColor: `${j.color}66` }}>
+                    <div
+                      className="ck-jar-liquid"
+                      style={{
+                        height: `${Math.max(fillPct, savedBal > 0 ? 12 : 0)}%`,
+                        background: `linear-gradient(180deg, ${j.color}cc 0%, ${j.color} 100%)`,
+                      }}
+                    >
+                      <div className="ck-jar-wave" style={{ background: j.color }} />
+                    </div>
+                    <div className="ck-jar-gloss" />
+                    <div className="ck-jar-center-val">
+                      {savedBal > 0 ? formatRp(savedBal) : 'Rp 0'}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-dark)', lineHeight: 1.25, minHeight: '2.1em', display: 'flex', alignItems: 'center' }}>
                   {j.name}
-                </span>
-                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: j.color }}>{j.pctOfIncome}%</span>
+                </div>
+
+                {/* Jatah dari input harian saat ini */}
+                <div style={{ padding: '4px 8px', borderRadius: '7px', background: `${j.color}18`, border: `1px solid ${j.color}44`, width: '100%' }}>
+                  <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>Jatah dari {formatRp(dailyJarSplit.income)}:</div>
+                  <div style={{ fontSize: '0.98rem', fontWeight: 800, color: j.color }}>+{formatRp(j.amount)}</div>
+                </div>
+
+                {/* Label Bulat Puluhan Ribu (sama seperti label spidol di toples asli) */}
+                <div style={{ width: '100%', paddingTop: '5px', borderTop: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.7rem', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  {j.key === 'kulak' ? (
+                    <>
+                      <span>Label/mgg: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepWeeklyRounded)} – {formatRp(j.weeklyRounded)}</strong></span>
+                      <span>Total/bln: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepMonthlyRounded)} – {formatRp(j.monthlyRounded)}</strong></span>
+                    </>
+                  ) : j.key === 'laba' ? (
+                    <>
+                      <span>Diisi setelah 6 toples penuh</span>
+                      <span>+ Bonus Pertadex &amp; Kandang</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Label/mgg: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.weeklyRounded)}</strong></span>
+                      <span>Total/bln: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.monthlyRounded)}</strong></span>
+                    </>
+                  )}
+                </div>
+
+                {/* Tombol cepat samakan dengan uang di toples asli */}
+                <div style={{ display: 'flex', gap: '5px', width: '100%', marginTop: '2px' }}>
+                  <button
+                    type="button"
+                    onClick={() => updateJarBalances((p) => ({ ...p, [j.key]: Math.max(0, (Number(p[j.key]) || 0) - 10000) }), j.key)}
+                    style={{ flex: 1, padding: '4px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'transparent', color: '#ef4444', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                    title="Kurangi Rp 10.000"
+                  >
+                    -10rb
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateJarBalances((p) => ({ ...p, [j.key]: (Number(p[j.key]) || 0) + 10000 }), j.key)}
+                    style={{ flex: 1, padding: '4px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'transparent', color: '#10b981', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                    title="Tambah Rp 10.000"
+                  >
+                    +10rb
+                  </button>
+                </div>
               </div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: j.color, marginTop: '2px' }}>
-                {formatRp(j.amount)}
-              </div>
-              <div style={{ marginTop: '4px', paddingTop: '5px', borderTop: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.71rem', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                {j.key === 'kulak' ? (
-                  <>
-                    <span>Wajib/mgg (BEP–Full): <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepWeeklyTarget)} – {formatRp(j.weeklyTarget)}</strong></span>
-                    <span>Total/bln (BEP–Full): <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.bepMonthlyTarget)} – {formatRp(j.monthlyTarget)}</strong></span>
-                  </>
-                ) : (
-                  <>
-                    <span>Target/minggu: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.weeklyTarget)}</strong></span>
-                    <span>Total/bulan: <strong style={{ color: 'var(--text-dark)' }}>{formatRp(j.monthlyTarget)}</strong></span>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div
@@ -681,18 +820,102 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
           }}
         >
           <span>
-            <strong>Total 5 Toples Wajib:</strong>{' '}
-            <strong style={{ color: '#ef4444' }}>{formatRp(dailyJarSplit.totalWajibWeekly)} / minggu</strong>
+            <strong>Total 5 Toples Wajib (Bulat):</strong>{' '}
+            <strong style={{ color: '#ef4444' }}>{formatRp(dailyJarSplit.totalWajibWeeklyRounded)} / minggu</strong>
             {' · '}
-            <strong style={{ color: '#ef4444' }}>{formatRp(dailyJarSplit.totalWajibMonthly)} / bulan</strong>
+            <strong style={{ color: '#ef4444' }}>{formatRp(dailyJarSplit.totalWajibMonthlyRounded)} / bulan</strong>
           </span>
           <span>
-            <strong>Total Semua Toples (BEP):</strong>{' '}
-            <strong style={{ color: '#f59e0b' }}>{formatRp(metrics.targets.bep.weekly)} / minggu</strong>
-            {' · '}
-            <strong style={{ color: '#f59e0b' }}>{formatRp(metrics.targets.bep.monthly)} / bulan</strong>
+            <strong>Total Semua Toples (Wajib + Kulak):</strong>{' '}
+            <strong style={{ color: '#f59e0b' }}>{formatRp(dailyJarSplit.totalWajibWeeklyRounded + dailyJarSplit.kulakBepWeeklyRounded)} – {formatRp(dailyJarSplit.totalWajibWeeklyRounded + dailyJarSplit.kulakFullWeeklyRounded)} / minggu</strong>
           </span>
         </div>
+
+        <style>{`
+          .ck-jar-card { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+          .ck-jar-card:hover { transform: translateY(-2px); }
+          .ck-jar-card.is-pulsing { animation: ckJarPop 0.65s ease; }
+          @keyframes ckJarPop {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.035); }
+            100% { transform: scale(1); }
+          }
+          .ck-jar-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 2px 0;
+          }
+          .ck-jar-lid {
+            width: 56px;
+            height: 9px;
+            border-radius: 4px 4px 2px 2px;
+            background: linear-gradient(90deg, #475569, #94a3b8, #475569);
+            border: 1px solid rgba(255,255,255,0.2);
+          }
+          .ck-jar-neck {
+            width: 46px;
+            height: 6px;
+            background: rgba(148,163,184,0.16);
+            border-left: 1.5px solid rgba(255,255,255,0.2);
+            border-right: 1.5px solid rgba(255,255,255,0.2);
+          }
+          .ck-jar-body {
+            position: relative;
+            width: 82px;
+            height: 94px;
+            border-radius: 14px 14px 18px 18px;
+            border: 2px solid rgba(255,255,255,0.22);
+            background: rgba(15, 23, 42, 0.35);
+            overflow: hidden;
+            box-shadow: inset 0 0 14px rgba(0,0,0,0.35);
+          }
+          .ck-jar-liquid {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            transition: height 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+            opacity: 0.86;
+          }
+          .ck-jar-wave {
+            position: absolute;
+            top: -6px;
+            left: -25%;
+            width: 150%;
+            height: 12px;
+            border-radius: 45%;
+            opacity: 0.7;
+            animation: ckJarWave 3.2s ease-in-out infinite alternate;
+          }
+          @keyframes ckJarWave {
+            0% { transform: translateX(-8%) rotate(-2deg); }
+            100% { transform: translateX(8%) rotate(2deg); }
+          }
+          .ck-jar-gloss {
+            position: absolute;
+            top: 8px;
+            left: 7px;
+            width: 8px;
+            height: 64px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(255,255,255,0.03));
+            pointer-events: none;
+          }
+          .ck-jar-center-val {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 1px 6px rgba(0,0,0,0.95);
+            padding: 0 4px;
+            pointer-events: none;
+          }
+        `}</style>
 
         <div style={{ marginTop: '0.85rem', padding: '0.7rem 0.9rem', borderRadius: '9px', background: monthly.bebanWajibPct >= 100 ? 'rgba(16,185,129,0.12)' : 'rgba(212,175,55,0.08)', border: `1px solid ${monthly.bebanWajibPct >= 100 ? 'rgba(16,185,129,0.35)' : 'rgba(212,175,55,0.3)'}`, fontSize: '0.78rem', color: 'var(--text-dark)' }}>
           {monthly.bebanWajibPct >= 100 ? (
