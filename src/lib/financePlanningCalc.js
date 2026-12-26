@@ -219,6 +219,81 @@ export function simulateTopupImpact({
   };
 }
 
+/**
+ * Simulasi dampak mengambil pinjaman baru (misal terima Rp 1.990.000, cicilan Rp 249.000 x 12 bulan).
+ */
+export function simulateNewLoanImpact({
+  receivedAmount = 0,
+  monthlyInstallment = 0,
+  tenorMonths = 12,
+  currentMetrics,
+}) {
+  const received = Math.max(0, Number(receivedAmount) || 0);
+  const monthly = Math.max(0, Number(monthlyInstallment) || 0);
+  const tenor = Math.max(1, parseInt(tenorMonths, 10) || 1);
+
+  const totalPayback = monthly * tenor;
+  const totalInterest = Math.max(0, totalPayback - received);
+  const interestPct = received > 0 ? Number(((totalInterest / received) * 100).toFixed(1)) : 0;
+
+  const prevBebanWajib = currentMetrics?.breakdown?.totalBebanWajib || 0;
+  const prevCicilan = currentMetrics?.breakdown?.activeCicilanMonthly || 0;
+  const hppRatio = currentMetrics?.stockBenchmark?.hppRatio ?? 0.289;
+  const avgPrice = currentMetrics?.stockBenchmark?.avgPricePerFish || 41519;
+  const potensiOmzet = currentMetrics?.stockBenchmark?.potensiOmzet || 3280000;
+  const weeks = currentMetrics?.config?.weeks_per_month || 4;
+
+  const nextCicilan = prevCicilan + monthly;
+  const nextBebanWajib = prevBebanWajib + monthly;
+  const grossMargin = Math.max(0.05, 1 - hppRatio);
+
+  const nextBepMonthly = Math.round(nextBebanWajib / grossMargin);
+  const nextBepWeekly = Math.round(nextBepMonthly / weeks);
+  const nextBepFishWeekly = Math.ceil(nextBepWeekly / avgPrice);
+
+  // Target aman baru: BEP + ~20% buffer (dibulatkan ke 50rb terdekat)
+  const nextSafeMonthly = Math.ceil((nextBepMonthly * 1.2) / 50000) * 50000;
+  const nextSafeWeekly = Math.round(nextSafeMonthly / weeks);
+  const nextSafeFishWeekly = Math.ceil(nextSafeWeekly / avgPrice);
+
+  const maxGrossProfit = Math.round(potensiOmzet * grossMargin);
+  const surplusAtIdeal = maxGrossProfit - nextBebanWajib;
+  const bepShareOfCapacityPct = potensiOmzet > 0 ? Math.round((nextBepMonthly / potensiOmzet) * 100) : 100;
+
+  let statusLevel = 'safe';
+  let statusText = 'Masih Aman — BEP di bawah 65% kapasitas stok non-kontes.';
+  if (bepShareOfCapacityPct > 85) {
+    statusLevel = 'danger';
+    statusText = 'Berisiko Tinggi — BEP sudah di atas 85% kapasitas stok non-kontes.';
+  } else if (bepShareOfCapacityPct > 65) {
+    statusLevel = 'warn';
+    statusText = 'Cukup Ketat — Perlu omzet stabil di atas target mingguan agar aman.';
+  }
+
+  return {
+    received,
+    monthly,
+    tenor,
+    totalPayback,
+    totalInterest,
+    interestPct,
+    prevCicilan,
+    nextCicilan,
+    prevBebanWajib,
+    nextBebanWajib,
+    nextBepMonthly,
+    nextBepWeekly,
+    nextBepFishWeekly,
+    nextSafeMonthly,
+    nextSafeWeekly,
+    nextSafeFishWeekly,
+    surplusAtIdeal,
+    bepShareOfCapacityPct,
+    statusLevel,
+    statusText,
+  };
+}
+
 function classifyExpenseCategory(row) {
   const explicit = String(row.kategori || '').trim();
   if (explicit) return explicit;
