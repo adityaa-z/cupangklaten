@@ -82,11 +82,13 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
   });
 
   const [newOblModal, setNewOblModal] = useState(null); // 'CICILAN_UTANG' | 'MODAL_SENDIRI' | null
+  const [editingObl, setEditingObl] = useState(null);
   const [newOblForm, setNewOblForm] = useState({
     name: '',
     total_amount: '',
+    paid_amount: '0',
     monthly_installment: '',
-    tenor_months: '6',
+    tenor_months: '12',
     due_date: '',
     notes: '',
     record_as_cash_in: true,
@@ -242,13 +244,16 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
     }
     setSubmitting(true);
     try {
+      const isEdit = !!editingObl;
       const res = await fetch('/api/keuangan/planning/', {
-        method: 'POST',
+        method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(isEdit ? { id: editingObl.id } : {}),
           ...newOblForm,
           type: newOblModal,
           total_amount: total,
+          paid_amount: Number(newOblForm.paid_amount || 0),
           monthly_installment: newOblModal === 'MODAL_SENDIRI' ? 0 : Number(newOblForm.monthly_installment || 0),
           tenor_months: newOblModal === 'MODAL_SENDIRI' ? null : Number(newOblForm.tenor_months || 0) || null,
         }),
@@ -256,11 +261,14 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal menyimpan data.');
       onToast(
-        newOblModal === 'MODAL_SENDIRI'
-          ? `Modal Sendiri "${newOblForm.name}" tercatat (tidak menambah BEP utang).`
-          : `Cicilan utang "${newOblForm.name}" ditambahkan ke beban wajib & BEP.`
+        isEdit
+          ? `Data "${newOblForm.name}" berhasil diperbarui.`
+          : newOblModal === 'MODAL_SENDIRI'
+            ? `Modal Sendiri "${newOblForm.name}" tercatat (tidak menambah BEP utang).`
+            : `Cicilan utang "${newOblForm.name}" ditambahkan ke beban wajib & BEP.`
       );
       setNewOblModal(null);
+      setEditingObl(null);
       await loadPlanning();
       if (onFinanceMutated) onFinanceMutated();
     } catch (err) {
@@ -632,7 +640,8 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
               className="btn-submit"
               style={{ width: 'auto', padding: '0.5rem 0.9rem', fontSize: '0.8rem', background: 'linear-gradient(135deg,#ef4444,#dc2626)' }}
               onClick={() => {
-                setNewOblForm({ name: '', total_amount: '', monthly_installment: '', tenor_months: '6', due_date: '', notes: '', record_as_cash_in: false, tanggal: getTodayWib(), segmen: 'showroom' });
+                setEditingObl(null);
+                setNewOblForm({ name: '', total_amount: '', paid_amount: '0', monthly_installment: '', tenor_months: '12', due_date: '', notes: '', record_as_cash_in: false, tanggal: getTodayWib(), segmen: 'showroom' });
                 setNewOblModal('CICILAN_UTANG');
               }}
             >
@@ -643,7 +652,8 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
               className="btn-submit"
               style={{ width: 'auto', padding: '0.5rem 0.9rem', fontSize: '0.8rem', background: 'linear-gradient(135deg,#10b981,#059669)' }}
               onClick={() => {
-                setNewOblForm({ name: 'Modal Pribadi', total_amount: '', monthly_installment: '0', tenor_months: '', due_date: '', notes: '', record_as_cash_in: true, tanggal: getTodayWib(), segmen: 'showroom' });
+                setEditingObl(null);
+                setNewOblForm({ name: 'Modal Pribadi', total_amount: '', paid_amount: '0', monthly_installment: '0', tenor_months: '', due_date: '', notes: '', record_as_cash_in: true, tanggal: getTodayWib(), segmen: 'showroom' });
                 setNewOblModal('MODAL_SENDIRI');
               }}
             >
@@ -743,6 +753,29 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
                         }}
                       >
                         <i className="fas fa-plus-circle" /> Top-up Pokok
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingObl(o);
+                          setNewOblForm({
+                            name: o.name || '',
+                            total_amount: String(o.total_amount || ''),
+                            paid_amount: String(o.paid_amount || 0),
+                            monthly_installment: String(o.monthly_installment || ''),
+                            tenor_months: String(o.tenor_months || 12),
+                            due_date: o.due_date || '',
+                            notes: o.notes || '',
+                            record_as_cash_in: false,
+                            tanggal: getTodayWib(),
+                            segmen: 'showroom',
+                          });
+                          setNewOblModal('CICILAN_UTANG');
+                        }}
+                        style={{ background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.35)', color: '#38bdf8', borderRadius: '8px', padding: '0.4rem 0.6rem', cursor: 'pointer', fontSize: '0.78rem' }}
+                        title="Edit Cicilan"
+                      >
+                        <i className="fas fa-edit" />
                       </button>
                       <button
                         type="button"
@@ -972,7 +1005,11 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
           <div className="form-panel" style={{ maxWidth: '480px', width: '100%', margin: 0 }} onClick={(e) => e.stopPropagation()}>
             <h3 className="panel-title">
               <i className={`fas ${newOblModal === 'MODAL_SENDIRI' ? 'fa-piggy-bank' : 'fa-file-invoice-dollar'}`} style={{ color: newOblModal === 'MODAL_SENDIRI' ? '#10b981' : '#ef4444' }} />
-              {newOblModal === 'MODAL_SENDIRI' ? ' Catat Modal Sendiri (MODAL_MASUK)' : ' Tambah Kewajiban Cicilan Utang'}
+              {editingObl
+                ? ` Edit Cicilan — ${editingObl.name}`
+                : newOblModal === 'MODAL_SENDIRI'
+                  ? ' Catat Modal Sendiri (MODAL_MASUK)'
+                  : ' Tambah Kewajiban Cicilan Utang'}
             </h3>
             <form onSubmit={handleCreateObligation} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
@@ -1001,10 +1038,18 @@ export default function PlanningTargetCicilanTab({ onFinanceMutated, onToast }) 
                   <input className="form-control" type="text" placeholder="Contoh: Tiap Tanggal 10" value={newOblForm.due_date} onChange={(e) => setNewOblForm({ ...newOblForm, due_date: e.target.value })} />
                 </div>
               )}
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', cursor: 'pointer' }}>
-                <input type="checkbox" checked={newOblForm.record_as_cash_in} onChange={(e) => setNewOblForm({ ...newOblForm, record_as_cash_in: e.target.checked })} />
-                <span>Catat juga sebagai Kas Masuk di buku Keuangan ({newOblForm.segmen})</span>
-              </label>
+              {editingObl && newOblModal === 'CICILAN_UTANG' && (
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label>Sudah Terbayar (Rp)</label>
+                  <input className="form-control" type="number" min="0" value={newOblForm.paid_amount} onChange={(e) => setNewOblForm({ ...newOblForm, paid_amount: e.target.value })} />
+                </div>
+              )}
+              {!editingObl && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={newOblForm.record_as_cash_in} onChange={(e) => setNewOblForm({ ...newOblForm, record_as_cash_in: e.target.checked })} />
+                  <span>Catat juga sebagai Kas Masuk di buku Keuangan ({newOblForm.segmen})</span>
+                </label>
+              )}
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label>Catatan (Opsional)</label>
                 <input className="form-control" type="text" value={newOblForm.notes} onChange={(e) => setNewOblForm({ ...newOblForm, notes: e.target.value })} />

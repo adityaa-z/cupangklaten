@@ -128,13 +128,20 @@ export async function ensureFinancePlanningTables() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
-  // Seed default Cicilan SPinjam (Rp 598.229/bulan) jika tabel masih kosong
+  // Seed default Cicilan SPinjam (Rp 598.229/bulan x 12 bulan = Rp 7.178.748) jika tabel masih kosong
   const existingObl = await query('SELECT COUNT(*) as cnt FROM finance_obligations');
   if (Number(existingObl[0]?.cnt || 0) === 0) {
     await execute(
       `INSERT INTO finance_obligations
        (name, type, total_amount, paid_amount, monthly_installment, tenor_months, due_date, status, notes)
-       VALUES ('Cicilan SPinjam', 'CICILAN_UTANG', 3589374, 0, 598229, 6, 'Tiap Tanggal 5', 'ACTIVE', 'Cicilan default SPinjam (bisa diubah sesuai sisa tenor aktual)')`
+       VALUES ('Cicilan SPinjam', 'CICILAN_UTANG', 7178748, 0, 598229, 12, 'Tiap Tanggal 5', 'ACTIVE', 'Cicilan SPinjam Rp 598.229/bulan selama 12 bulan')`
+    );
+  } else {
+    // Sinkronisasi otomatis jika seed default sebelumnya masih 6 bulan & belum ada pembayaran
+    await execute(
+      `UPDATE finance_obligations
+       SET total_amount = 7178748, tenor_months = 12, notes = 'Cicilan SPinjam Rp 598.229/bulan selama 12 bulan'
+       WHERE name = 'Cicilan SPinjam' AND total_amount = 3589374 AND paid_amount = 0 AND tenor_months = 6`
     );
   }
 

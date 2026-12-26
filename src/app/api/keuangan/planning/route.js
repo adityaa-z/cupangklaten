@@ -196,6 +196,44 @@ export async function POST(request) {
   }
 }
 
+export async function PATCH(request) {
+  try {
+    if (!(await verifyAdminSession())) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    await ensureFinancePlanningTables();
+
+    const body = await request.json();
+    const id = Number(body.id);
+    if (!id) return NextResponse.json({ error: 'ID tidak valid.' }, { status: 400 });
+
+    const name = String(body.name || '').trim();
+    const total_amount = Math.round(Number(body.total_amount) || 0);
+    const paid_amount = Math.max(0, Math.round(Number(body.paid_amount) || 0));
+    const monthly_installment = Math.max(0, Math.round(Number(body.monthly_installment) || 0));
+    const tenor_months = body.tenor_months ? Math.max(1, parseInt(body.tenor_months, 10) || 1) : null;
+    const due_date = String(body.due_date || '').trim() || null;
+    const notes = String(body.notes || '').trim() || null;
+
+    if (!name || total_amount <= 0) {
+      return NextResponse.json({ error: 'Nama dan total pokok (> 0) wajib diisi.' }, { status: 400 });
+    }
+
+    const status = paid_amount >= total_amount ? 'PAID' : 'ACTIVE';
+    await execute(
+      `UPDATE finance_obligations
+       SET name = ?, total_amount = ?, paid_amount = ?, monthly_installment = ?, tenor_months = ?, due_date = ?, status = ?, notes = ?
+       WHERE id = ?`,
+      [name, total_amount, paid_amount, monthly_installment, tenor_months, due_date, status, notes, id]
+    );
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error('Finance Planning PATCH Error:', err);
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
 export async function DELETE(request) {
   try {
     if (!(await verifyAdminSession())) {
